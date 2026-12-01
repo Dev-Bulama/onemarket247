@@ -199,7 +199,11 @@ export default function ProductDetailScreen({ route, navigation }: any) {
 
   return (
     <View style={styles.flex}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
+      {/* nestedScrollEnabled: Android doesn't correctly arbitrate a
+          horizontal gesture inside this outer vertical ScrollView without
+          it — the image gallery's swipe below gets silently swallowed by
+          this one instead. iOS ignores the prop harmlessly. */}
+      <ScrollView showsVerticalScrollIndicator={false} nestedScrollEnabled contentContainerStyle={{ paddingBottom: 100 }}>
         {/* Header */}
         <View style={styles.header}>
           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerIconBtn}>
@@ -238,6 +242,8 @@ export default function ProductDetailScreen({ route, navigation }: any) {
               ref={imageScrollRef}
               horizontal
               pagingEnabled
+              nestedScrollEnabled
+              directionalLockEnabled
               showsHorizontalScrollIndicator={false}
               onMomentumScrollEnd={handleImageScrollEnd}
             >

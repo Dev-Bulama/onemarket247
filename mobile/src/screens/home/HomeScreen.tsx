@@ -226,9 +226,13 @@ export default function HomeScreen({ navigation }: any) {
         )}
         ListHeaderComponent={
           <View>
-            {/* Hero banners (admin-managed via Settings > Hero Slides) */}
+            {/* Hero banners (admin-managed via Settings > Hero Slides).
+                nestedScrollEnabled: this banner sits inside the product
+                FlatList's own vertical scroll container — without it,
+                Android swallows the horizontal swipe into that one
+                instead (same fix as ProductDetailScreen's gallery). */}
             {heroSlides.length > 0 && (
-              <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} style={styles.bannerScroll}>
+              <ScrollView horizontal pagingEnabled nestedScrollEnabled directionalLockEnabled showsHorizontalScrollIndicator={false} style={styles.bannerScroll}>
                 {heroSlides.map(slide => (
                   <TouchableOpacity key={slide.id} activeOpacity={0.9} onPress={() => navigation.getParent()?.navigate('CategoriesTab')}>
                     {slide.image_url ? <Image source={{ uri: slide.image_url }} style={styles.bannerImage} /> : null}
