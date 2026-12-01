@@ -4,6 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { RootStackParamList } from './types';
 import { useAuthStore } from '../store/authStore';
 import { useCartStore } from '../store/cartStore';
+import { useChatStore } from '../store/chatStore';
 import { useLocaleStore } from '../store/localeStore';
 import { usePushStore } from '../store/pushStore';
 import { useBootstrapStore } from '../store/bootstrapStore';
@@ -19,6 +20,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 export default function AppNavigator() {
   const { loadUser } = useAuthStore();
   const { fetchCart } = useCartStore();
+  const { fetchUnreadCount: fetchChatUnreadCount } = useChatStore();
   const { load: loadLocale } = useLocaleStore();
   const { initialize: initializePush, registerCurrentDevice } = usePushStore();
   const { load: loadBootstrap, splashLogoUrl, updateRequired } = useBootstrapStore();
@@ -45,10 +47,17 @@ export default function AppNavigator() {
       setIsLoading(false);
 
       initializePush(useBootstrapStore.getState().oneSignalAppId);
-      if (useAuthStore.getState().isAuthenticated) registerCurrentDevice();
+      if (useAuthStore.getState().isAuthenticated) {
+        registerCurrentDevice();
+        // Chat messages require a real account (see routes/api.php's
+        // auth:sanctum-gated conversations group), so this mirrors the
+        // registerCurrentDevice() guard just above rather than firing an
+        // unauthenticated request every cold start.
+        fetchChatUnreadCount();
+      }
       loadGeneralDisclaimer();
     })();
-  }, [loadBootstrap, loadUser, fetchCart, loadLocale, initializePush, registerCurrentDevice, loadGeneralDisclaimer]);
+  }, [loadBootstrap, loadUser, fetchCart, loadLocale, initializePush, registerCurrentDevice, fetchChatUnreadCount, loadGeneralDisclaimer]);
 
   if (isLoading) return <SplashScreen logoUrl={splashLogoUrl} />;
   if (updateRequired) return <ForceUpdateScreen />;

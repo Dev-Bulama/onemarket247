@@ -7,6 +7,7 @@ import IonIcon from 'react-native-vector-icons/Ionicons';
 import { COLORS, SIZES } from '../../constants';
 import { chatApi } from '../../api/chat';
 import { apiErrorMessage } from '../../api/client';
+import { useChatStore } from '../../store/chatStore';
 import { ChatMessage, Conversation } from '../../types';
 
 export default function ChatThreadScreen({ route, navigation }: any) {
@@ -18,13 +19,19 @@ export default function ChatThreadScreen({ route, navigation }: any) {
   const [body, setBody] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const { fetchUnreadCount } = useChatStore();
 
   const load = useCallback(() => {
     chatApi.show(conversationId).then(res => {
       setConversation(res.data.data.conversation);
       setMessages(res.data.data.messages);
+      // Loading a thread marks the other side's messages read on the
+      // backend (ConversationController@show), so refresh the global
+      // badge right away instead of waiting for ChatListScreen to regain
+      // focus later.
+      fetchUnreadCount();
     }).catch(e => setError(apiErrorMessage(e))).finally(() => setLoading(false));
-  }, [conversationId]);
+  }, [conversationId, fetchUnreadCount]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 

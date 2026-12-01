@@ -5,6 +5,7 @@ import IonIcon from 'react-native-vector-icons/Ionicons';
 import { COLORS, SIZES } from '../../constants';
 import { chatApi } from '../../api/chat';
 import { apiErrorMessage } from '../../api/client';
+import { useChatStore } from '../../store/chatStore';
 import { Conversation } from '../../types';
 
 export default function ChatListScreen({ navigation }: any) {
@@ -12,6 +13,7 @@ export default function ChatListScreen({ navigation }: any) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const { fetchUnreadCount } = useChatStore();
 
   const load = useCallback(() => {
     setError('');
@@ -22,7 +24,12 @@ export default function ChatListScreen({ navigation }: any) {
         setLoading(false);
         setRefreshing(false);
       });
-  }, []);
+    // Opening a thread from this list marks its messages read on the
+    // backend (see ConversationController@show), so the cross-screen
+    // badge (Profile menu row, tab icon) needs refreshing too whenever
+    // this list regains focus — not just the per-row counts above.
+    fetchUnreadCount();
+  }, [fetchUnreadCount]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 

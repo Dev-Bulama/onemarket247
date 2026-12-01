@@ -5,6 +5,7 @@ import IonIcon from 'react-native-vector-icons/Ionicons';
 import { COLORS, ORDER_STATUSES, SIZES } from '../../constants';
 import { vendorEarningsApi, vendorOrdersApi } from '../../api/vendor';
 import { apiErrorMessage } from '../../api/client';
+import { useChatStore } from '../../store/chatStore';
 import { VendorEarningsSummary, VendorOrder } from '../../types/vendor';
 import StatusBadge from '../../components/StatusBadge';
 
@@ -14,6 +15,7 @@ export default function VendorDashboardScreen({ navigation }: any) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const { unreadCount, fetchUnreadCount } = useChatStore();
 
   const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true); else setLoading(true);
@@ -31,7 +33,12 @@ export default function VendorDashboardScreen({ navigation }: any) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+    // Refreshed alongside the rest of the dashboard — "vendor should be
+    // able to see message on dashboard card immediately after login"
+    // means this can't wait for VendorMoreScreen/ChatListScreen to be
+    // visited first.
+    fetchUnreadCount();
+  }, [fetchUnreadCount]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -56,6 +63,26 @@ export default function VendorDashboardScreen({ navigation }: any) {
           contentContainerStyle={styles.content}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} colors={[COLORS.primary]} />}
         >
+          <TouchableOpacity
+            style={styles.messagesCard}
+            onPress={() => navigation.navigate('MoreTab', { screen: 'ChatList' })}
+          >
+            <View style={styles.messagesCardLeft}>
+              <View style={[styles.messagesIconBox, unreadCount > 0 && styles.messagesIconBoxActive]}>
+                <IonIcon name="chatbubbles-outline" size={20} color={unreadCount > 0 ? COLORS.danger : COLORS.textSecondary} />
+              </View>
+              <View>
+                <Text style={styles.messagesCardTitle}>New Messages</Text>
+                <Text style={styles.messagesCardSubtitle}>{unreadCount > 0 ? `${unreadCount} unread message${unreadCount === 1 ? '' : 's'}` : 'All caught up'}</Text>
+              </View>
+            </View>
+            {unreadCount > 0 ? (
+              <View style={styles.messagesCardBadge}><Text style={styles.messagesCardBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text></View>
+            ) : (
+              <IonIcon name="chevron-forward" size={18} color={COLORS.textMuted} />
+            )}
+          </TouchableOpacity>
+
           <View style={styles.statsGrid}>
             <StatCard label="Available Balance" value={summary?.available_balance.formatted ?? '—'} icon="wallet-outline" color={COLORS.accent} />
             <StatCard label="Pending Balance" value={summary?.pending_balance.formatted ?? '—'} icon="hourglass-outline" color={COLORS.warning} />
@@ -141,6 +168,18 @@ const styles = StyleSheet.create({
   content: { padding: SIZES.screenPadding, paddingBottom: 40 },
   errorBanner: { backgroundColor: COLORS.danger, padding: 14, margin: SIZES.screenPadding, borderRadius: SIZES.borderRadiusSm },
   errorBannerText: { color: '#fff', fontSize: 12, textAlign: 'center' },
+
+  messagesCard: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    backgroundColor: COLORS.white, borderRadius: SIZES.borderRadius, padding: 14, marginBottom: 14,
+  },
+  messagesCardLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  messagesIconBox: { width: 40, height: 40, borderRadius: 20, backgroundColor: COLORS.grayLight, alignItems: 'center', justifyContent: 'center' },
+  messagesIconBoxActive: { backgroundColor: `${COLORS.danger}1A` },
+  messagesCardTitle: { fontSize: 13, fontWeight: '700', color: COLORS.text },
+  messagesCardSubtitle: { fontSize: 11, color: COLORS.textSecondary, marginTop: 2 },
+  messagesCardBadge: { backgroundColor: COLORS.danger, borderRadius: 11, minWidth: 22, height: 22, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  messagesCardBadgeText: { color: COLORS.white, fontSize: 12, fontWeight: 'bold' },
 
   statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 20 },
   statCard: { width: '47%', backgroundColor: COLORS.white, borderRadius: SIZES.borderRadius, padding: 14 },

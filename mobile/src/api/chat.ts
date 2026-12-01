@@ -17,4 +17,11 @@ export const chatApi = {
 
   sendMessage: (id: number, body: string) =>
     apiClient.post<ApiResponse<ChatMessage>>(`/conversations/${id}/messages`, { body }),
+
+  // Total unread count across ALL of the user's conversations — not
+  // bounded by list()'s pagination, so a global badge built from this
+  // can't undercount once there's more than one page of chats. Shared by
+  // both the customer and vendor sides (see ConversationController's
+  // doc comment: one endpoint behind a single auth:sanctum gate).
+  unreadCount: () => apiClient.get<ApiResponse<{ unread_count: number }>>('/conversations/unread-count'),
 };

@@ -5,6 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import IonIcon from 'react-native-vector-icons/Ionicons';
 import { COLORS } from '../constants';
 import { useCartStore } from '../store/cartStore';
+import { useChatStore } from '../store/chatStore';
 
 import HomeScreen from '../screens/home/HomeScreen';
 import SearchScreen from '../screens/search/SearchScreen';
@@ -167,6 +168,23 @@ function CartTabIcon({ focused }: { focused: boolean }) {
   );
 }
 
+// Same badge convention as CartTabIcon above — unread chat messages are
+// one of the things a user would expect to notice right on the tab bar,
+// not only three taps deep in Profile > My Chats.
+function ProfileTabIcon({ focused }: { focused: boolean }) {
+  const { unreadCount } = useChatStore();
+  return (
+    <View>
+      <TabIcon name="Profile" focused={focused} />
+      {unreadCount > 0 && (
+        <View style={styles.badge}>
+          <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
 export default function MainNavigator() {
   return (
     <Tab.Navigator
@@ -182,7 +200,7 @@ export default function MainNavigator() {
       <Tab.Screen name="CategoriesTab" component={CategoriesStackNav} options={{ tabBarLabel: 'Categories', tabBarIcon: ({ focused }) => <TabIcon name="Categories" focused={focused} /> }} />
       <Tab.Screen name="SearchTab" component={SearchStackNav} options={{ tabBarLabel: 'Search', tabBarIcon: ({ focused }) => <TabIcon name="Search" focused={focused} /> }} />
       <Tab.Screen name="CartTab" component={CartStackNav} options={{ tabBarLabel: 'Cart', tabBarIcon: ({ focused }) => <CartTabIcon focused={focused} /> }} />
-      <Tab.Screen name="ProfileTab" component={ProfileStackNav} options={{ tabBarLabel: 'Account', tabBarIcon: ({ focused }) => <TabIcon name="Profile" focused={focused} /> }} />
+      <Tab.Screen name="ProfileTab" component={ProfileStackNav} options={{ tabBarLabel: 'Account', tabBarIcon: ({ focused }) => <ProfileTabIcon focused={focused} /> }} />
     </Tab.Navigator>
   );
 }

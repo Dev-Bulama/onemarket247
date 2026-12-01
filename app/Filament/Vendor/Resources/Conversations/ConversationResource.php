@@ -6,6 +6,7 @@ use App\Filament\Vendor\Resources\Conversations\Pages\ListConversations;
 use App\Filament\Vendor\Resources\Conversations\Pages\ViewConversation;
 use App\Filament\Vendor\Resources\Conversations\RelationManagers\MessagesRelationManager;
 use App\Filament\Vendor\Resources\Conversations\Tables\ConversationsTable;
+use App\Models\ChatMessage;
 use App\Models\Conversation;
 use BackedEnum;
 use Filament\Infolists\Components\IconEntry;
@@ -15,6 +16,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * The vendor's own chat inbox — Conversation already carries
@@ -77,5 +79,35 @@ class ConversationResource extends Resource
     public static function canEdit($record): bool
     {
         return false;
+    }
+
+    /**
+     * Shows the vendor's total unread-message count right on the sidebar
+     * "Chats" nav item, so it's visible without opening the resource —
+     * same unread definition as ConversationController@unreadCount on the
+     * API side (messages not sent by this user, not yet read). Conversation
+     * already carries BelongsToVendorScope, which auto-scopes this to the
+     * acting vendor's own store since we're on the "vendor" guard here.
+     */
+    public static function getNavigationBadge(): ?string
+    {
+        $vendorUser = Auth::guard('vendor')->user();
+
+        if (! $vendorUser) {
+            return null;
+        }
+
+        $count = ChatMessage::query()
+            ->whereNull('read_at')
+            ->where('sender_id', '!=', $vendorUser->id)
+            ->whereHas('conversation')
+            ->count();
+
+        return $count > 0 ? (string) $count : null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'danger';
     }
 }

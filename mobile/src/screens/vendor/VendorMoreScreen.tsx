@@ -3,13 +3,15 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import IonIcon from 'react-native-vector-icons/Ionicons';
 import { COLORS, SIZES } from '../../constants';
 import { useAuthStore } from '../../store/authStore';
+import { useChatStore } from '../../store/chatStore';
 
 export default function VendorMoreScreen({ navigation }: any) {
   const { user } = useAuthStore();
+  const { unreadCount } = useChatStore();
   const isOwner = user?.user_type === 'vendor_owner';
 
-  const storeItems = [
-    { icon: 'chatbubbles-outline', label: 'Messages', onPress: () => navigation.navigate('ChatList') },
+  const storeItems: { icon: string; label: string; onPress: () => void; badge?: number }[] = [
+    { icon: 'chatbubbles-outline', label: 'Messages', onPress: () => navigation.navigate('ChatList'), badge: unreadCount },
     { icon: 'cash-outline', label: 'Earnings', onPress: () => navigation.navigate('VendorEarnings') },
     { icon: 'wallet-outline', label: 'Withdrawals', onPress: () => navigation.navigate('VendorWithdrawals') },
     ...(isOwner ? [{ icon: 'people-outline', label: 'Staff', onPress: () => navigation.navigate('VendorStaff') }] : []),
@@ -33,6 +35,9 @@ export default function VendorMoreScreen({ navigation }: any) {
           <TouchableOpacity key={item.label} style={styles.menuRow} onPress={item.onPress}>
             <IonIcon name={item.icon} size={20} color={COLORS.text} />
             <Text style={styles.menuLabel}>{item.label}</Text>
+            {!!item.badge && (
+              <View style={styles.menuBadge}><Text style={styles.menuBadgeText}>{item.badge > 9 ? '9+' : item.badge}</Text></View>
+            )}
             <IonIcon name="chevron-forward" size={18} color={COLORS.textMuted} />
           </TouchableOpacity>
         ))}
@@ -57,6 +62,10 @@ const styles = StyleSheet.create({
   menu: { backgroundColor: COLORS.white, marginTop: 20 },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: SIZES.screenPadding, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: COLORS.divider },
   menuLabel: { flex: 1, fontSize: 14, color: COLORS.text },
+  // Matches ProfileScreen.tsx's menuBadge — same pill used for the
+  // customer side's "My Chats" row.
+  menuBadge: { backgroundColor: COLORS.danger, borderRadius: 9, minWidth: 18, height: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  menuBadgeText: { color: COLORS.white, fontSize: 10, fontWeight: 'bold' },
   switchBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 24, marginHorizontal: SIZES.screenPadding, borderWidth: 1, borderColor: COLORS.primary, borderRadius: SIZES.borderRadius, paddingVertical: 14 },
   switchBtnText: { color: COLORS.primary, fontWeight: 'bold', fontSize: 14 },
 });

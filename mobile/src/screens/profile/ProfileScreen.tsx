@@ -4,10 +4,12 @@ import IonIcon from 'react-native-vector-icons/Ionicons';
 import { COLORS, SIZES } from '../../constants';
 import { useAuthStore } from '../../store/authStore';
 import { useCartStore } from '../../store/cartStore';
+import { useChatStore } from '../../store/chatStore';
 
 export default function ProfileScreen({ navigation }: any) {
   const { user, isAuthenticated, logout } = useAuthStore();
   const { clearLocal } = useCartStore();
+  const { unreadCount: unreadChatCount } = useChatStore();
 
   const handleLogout = () => {
     Alert.alert('Log Out', 'Are you sure you want to log out?', [
@@ -16,10 +18,10 @@ export default function ProfileScreen({ navigation }: any) {
     ]);
   };
 
-  const accountItems = [
+  const accountItems: { icon: string; label: string; onPress: () => void; badge?: number }[] = [
     { icon: 'person-outline', label: 'Edit Profile', onPress: () => navigation.navigate('EditProfile') },
     { icon: 'receipt-outline', label: 'My Orders', onPress: () => navigation.navigate('Orders') },
-    { icon: 'chatbubbles-outline', label: 'My Chats', onPress: () => navigation.navigate('ChatList') },
+    { icon: 'chatbubbles-outline', label: 'My Chats', onPress: () => navigation.navigate('ChatList'), badge: unreadChatCount },
     { icon: 'location-outline', label: 'My Addresses', onPress: () => navigation.navigate('Addresses') },
     { icon: 'heart-outline', label: 'My Wishlist', onPress: () => navigation.navigate('Wishlist') },
     { icon: 'git-compare-outline', label: 'Compare Products', onPress: () => navigation.navigate('Compare') },
@@ -76,6 +78,9 @@ export default function ProfileScreen({ navigation }: any) {
             <TouchableOpacity key={item.label} style={styles.menuRow} onPress={item.onPress}>
               <IonIcon name={item.icon} size={20} color={COLORS.text} />
               <Text style={styles.menuLabel}>{item.label}</Text>
+              {!!item.badge && (
+                <View style={styles.menuBadge}><Text style={styles.menuBadgeText}>{item.badge > 9 ? '9+' : item.badge}</Text></View>
+              )}
               <IonIcon name="chevron-forward" size={18} color={COLORS.textMuted} />
             </TouchableOpacity>
           ))}
@@ -140,6 +145,11 @@ const styles = StyleSheet.create({
   menu: { backgroundColor: COLORS.white },
   menuRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: SIZES.screenPadding, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: COLORS.divider },
   menuLabel: { flex: 1, fontSize: 14, color: COLORS.text },
+  // Same pill shape/color as HomeScreen's notifBadge, just laid out inline
+  // (that one is position: absolute, meant to overlay a bare icon) since
+  // this badge sits next to a label in a menu row instead.
+  menuBadge: { backgroundColor: COLORS.danger, borderRadius: 9, minWidth: 18, height: 18, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  menuBadgeText: { color: COLORS.white, fontSize: 10, fontWeight: 'bold' },
   logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 24, marginHorizontal: SIZES.screenPadding, borderWidth: 1, borderColor: COLORS.danger, borderRadius: SIZES.borderRadius, paddingVertical: 14 },
   logoutText: { color: COLORS.danger, fontWeight: 'bold', fontSize: 14 },
   deleteAccountBtn: { alignItems: 'center', marginTop: 16, paddingVertical: 8 },

@@ -168,3 +168,82 @@ test('an empty message body is rejected', function () {
         ->postJson("/api/v1/conversations/{$conversation->id}/messages", ['body' => ''])
         ->assertStatus(422);
 });
+
+test('a customer sees the total unread count across all of their conversations, unbounded by pagination', function () {
+    $customer = User::factory()->create();
+    $token = $customer->createToken('t', ['customer:*'])->plainTextToken;
+
+    // Two conversations, each with one unread message from the vendor
+    // side, plus one message the customer themselves sent (not unread
+    // for them) and one already-read message — none of those two should
+    // be counted.
+    foreach (range(1, 2) as $i) {
+        $conversation = Conversation::factory()->create(['user_id' => $customer->id]);
+        ChatMessage::factory()->create(['conversation_id' => $conversation->id, 'sender_id' => $conversation->vendor->user->id]);
+        ChatMessage::factory()->create(['conversation_id' => $conversation->id, 'sender_id' => $customer->id]);
+        ChatMessage::factory()->create([
+            'conversation_id' => $conversation->id,
+            'sender_id' => $conversation->vendor->user->id,
+            'read_at' => now(),
+        ]);
+    }
+
+    // A conversation that isn't the customer's own shouldn't contribute.
+    $otherConversation = Conversation::factory()->create();
+    ChatMessage::factory()->create(['conversation_id' => $otherConversation->id, 'sender_id' => $otherConversation->vendor->user->id]);
+
+    $response = $this->withHeader('Authorization', "Bearer {$token}")
+        ->getJson('/api/v1/conversations/unread-count');
+
+    $response->assertOk()->assertJsonPath('data.unread_count', 2);
+});
+
+test('the unread count is not limited to the first page of conversations', function () {
+    $customer = User::factory()->create();
+    $token = $customer->createToken('t', ['customer:*'])->plainTextToken;
+
+    // index() paginates at 20 per page — 21 conversations with one
+    // unread message each proves the dedicated endpoint isn't just
+    // summing page 1 of the list response.
+    foreach (range(1, 21) as $i) {
+        $conversation = Conversation::factory()->create(['user_id' => $customer->id]);
+        ChatMessage::factory()->create(['conversation_id' => $conversation->id, 'sender_id' => $conversation->vendor->user->id]);
+    }
+
+    $response = $this->withHeader('Authorization', "Bearer {$token}")
+        ->getJson('/api/v1/conversations/unread-count');
+
+    $response->assertOk()->assertJsonPath('data.unread_count', 21);
+});
+
+test('a vendor sees the total unread count across their stores conversations', function () {
+    $vendor = Vendor::factory()->create();
+    Store::factory()->for($vendor)->create();
+    $conversation = Conversation::factory()->create(['vendor_id' => $vendor->id]);
+    ChatMessage::factory()->create(['conversation_id' => $conversation->id, 'sender_id' => $conversation->user_id]);
+    $token = $vendor->user->createToken('t', ['vendor:*'])->plainTextToken;
+
+    $response = $this->withHeader('Authorization', "Bearer {$token}")
+        ->getJson('/api/v1/conversations/unread-count');
+
+    $response->assertOk()->assertJsonPath('data.unread_count', 1);
+});
+
+test('viewing a conversation marks it read and the unread count drops', function () {
+    $customer = User::factory()->create();
+    $conversation = Conversation::factory()->create(['user_id' => $customer->id]);
+    ChatMessage::factory()->create(['conversation_id' => $conversation->id, 'sender_id' => $conversation->vendor->user->id]);
+    $token = $customer->createToken('t', ['customer:*'])->plainTextToken;
+
+    $this->withHeader('Authorization', "Bearer {$token}")
+        ->getJson('/api/v1/conversations/unread-count')
+        ->assertJsonPath('data.unread_count', 1);
+
+    $this->withHeader('Authorization', "Bearer {$token}")
+        ->getJson("/api/v1/conversations/{$conversation->id}")
+        ->assertOk();
+
+    $this->withHeader('Authorization', "Bearer {$token}")
+        ->getJson('/api/v1/conversations/unread-count')
+        ->assertJsonPath('data.unread_count', 0);
+});

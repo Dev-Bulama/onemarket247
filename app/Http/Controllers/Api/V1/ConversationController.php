@@ -8,6 +8,7 @@ use App\Actions\Chat\StartConversationAction;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Api\V1\ChatMessageResource;
 use App\Http\Resources\Api\V1\ConversationResource;
+use App\Models\ChatMessage;
 use App\Models\Conversation;
 use App\Models\Product;
 use App\Models\Vendor;
@@ -40,6 +41,30 @@ class ConversationController extends Controller
             ->paginate(20);
 
         return Paginated::response($conversations, ConversationResource::class);
+    }
+
+    /**
+     * The total number of unread messages across ALL of the user's
+     * conversations — i.e. not bounded by index()'s pagination, so a
+     * badge built from this can't undercount once a user has more than
+     * one page of conversations. A single COUNT query against
+     * chat_messages joined to its conversation, scoped the same way as
+     * index() (by vendor_id when acting as a vendor, else by user_id).
+     */
+    public function unreadCount(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $vendorId = $user->actingVendorId();
+
+        $count = ChatMessage::query()
+            ->whereNull('read_at')
+            ->where('sender_id', '!=', $user->id)
+            ->whereHas('conversation', fn ($query) => $query
+                ->when($vendorId, fn ($q) => $q->where('vendor_id', $vendorId))
+                ->when(! $vendorId, fn ($q) => $q->where('user_id', $user->id)))
+            ->count();
+
+        return ApiResponse::success(['unread_count' => $count]);
     }
 
     public function store(Request $request, StartConversationAction $action): JsonResponse

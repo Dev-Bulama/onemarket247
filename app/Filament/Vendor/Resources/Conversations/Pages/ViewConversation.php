@@ -2,16 +2,36 @@
 
 namespace App\Filament\Vendor\Resources\Conversations\Pages;
 
+use App\Actions\Chat\MarkConversationReadAction;
 use App\Filament\Vendor\Resources\Conversations\ConversationResource;
 use App\Models\Conversation;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Auth;
 
 class ViewConversation extends ViewRecord
 {
     protected static string $resource = ConversationResource::class;
+
+    /**
+     * Opening a conversation here is the vendor-side equivalent of the
+     * API's ConversationController@show — it marks the customer's
+     * messages read, which is what makes the sidebar nav badge and the
+     * Dashboard's NewMessagesWidget count go back down after the vendor
+     * has actually seen the message.
+     */
+    public function mount(int|string $record): void
+    {
+        parent::mount($record);
+
+        $vendorUser = Auth::guard('vendor')->user();
+
+        if ($vendorUser) {
+            app(MarkConversationReadAction::class)->handle($this->getRecord(), $vendorUser);
+        }
+    }
 
     protected function getHeaderActions(): array
     {
