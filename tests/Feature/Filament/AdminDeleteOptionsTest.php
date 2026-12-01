@@ -2,9 +2,12 @@
 
 use App\Actions\Vendor\ApproveVendorApplicationAction;
 use App\Enums\VendorApplicationStatus;
+use App\Filament\Resources\Customers\Pages\EditCustomer;
+use App\Filament\Resources\Customers\Pages\ListCustomers;
 use App\Filament\Resources\Stores\Pages\ListStores;
 use App\Filament\Resources\VendorApplications\Pages\ListVendorApplications;
 use App\Filament\Resources\Vendors\Pages\ListVendors;
+use App\Models\Order;
 use App\Models\Store;
 use App\Models\User;
 use App\Models\Vendor;
@@ -92,6 +95,64 @@ test('force-deleting a vendor directly from the list frees its email for a new r
 
     expect(Vendor::withTrashed()->find($vendor->id))->toBeNull()
         ->and(User::where('email', $email)->exists())->toBeFalse();
+});
+
+test('an admin can delete a customer who has placed orders, without a foreign key crash, freeing their email for re-registration', function () {
+    $admin = deleteOptionsAdmin();
+    $customer = User::factory()->create();
+    $email = $customer->email;
+    $order = Order::factory()->create(['customer_id' => $customer->id]);
+
+    Filament::setCurrentPanel('admin');
+
+    Livewire::actingAs($admin, 'admin')
+        ->test(EditCustomer::class, ['record' => $customer->id])
+        ->callAction('delete');
+
+    expect(User::where('email', $email)->exists())->toBeFalse()
+        // The order itself survives the customer's removal — only the
+        // link to them is cleared — since all shipping/financial detail
+        // it needs is already snapshotted directly onto the row.
+        ->and(Order::find($order->id))->not->toBeNull()
+        ->and(Order::find($order->id)->customer_id)->toBeNull();
+});
+
+test('deleting a customer from the admin dashboard actually frees their email for a brand new registration', function () {
+    $admin = deleteOptionsAdmin();
+    $customer = User::factory()->create();
+    $email = $customer->email;
+    Order::factory()->create(['customer_id' => $customer->id]);
+
+    Filament::setCurrentPanel('admin');
+
+    Livewire::actingAs($admin, 'admin')
+        ->test(EditCustomer::class, ['record' => $customer->id])
+        ->callAction('delete');
+
+    $response = $this->post('/register', [
+        'name' => 'New Person',
+        'email' => $email,
+        'phone' => null,
+        'password' => 'password123',
+        'password_confirmation' => 'password123',
+    ]);
+
+    $response->assertSessionDoesntHaveErrors('email');
+    expect(User::where('email', $email)->exists())->toBeTrue();
+});
+
+test('bulk-deleting a customer with orders from the customers list actually removes the row', function () {
+    $admin = deleteOptionsAdmin();
+    $customer = User::factory()->create();
+    Order::factory()->create(['customer_id' => $customer->id]);
+
+    Filament::setCurrentPanel('admin');
+
+    Livewire::actingAs($admin, 'admin')
+        ->test(ListCustomers::class)
+        ->callTableBulkAction('delete', [$customer]);
+
+    expect(User::find($customer->id))->toBeNull();
 });
 
 test('an admin can delete a single store from the stores list', function () {
