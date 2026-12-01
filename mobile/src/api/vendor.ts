@@ -136,11 +136,14 @@ export interface VendorProductCreatePayload {
 export interface VendorProductUpdatePayload {
   short_description?: string;
   description?: string;
-  price: number;
+  // Omitted (not just absent-if-falsy) for a Variable product — its price
+  // and stock live on each variation (see VendorProductVariationsScreen),
+  // and the API rejects these fields outright for that type.
+  price?: number;
   compare_at_price?: number;
-  manage_stock: boolean;
+  manage_stock?: boolean;
   stock_quantity?: number;
-  stock_status: 'in_stock' | 'out_of_stock' | 'on_backorder';
+  stock_status?: 'in_stock' | 'out_of_stock' | 'on_backorder';
   low_stock_threshold?: number;
 }
 
@@ -208,6 +211,16 @@ export const vendorProductVariationsApi = {
 
 export const vendorAttributesApi = {
   list: () => apiClient.get<ApiResponse<VendorAttribute[]>>('/vendor/attributes'),
+
+  // Lets a vendor add a value the preset list doesn't have (e.g. "750g"
+  // under Weight) — see AttributeController::storeValue() on the backend.
+  // Attribute values are a shared, marketplace-wide catalog, not per-vendor,
+  // so a value another vendor already added under the same name is reused.
+  addValue: (attributeId: number, value: string) =>
+    apiClient.post<ApiResponse<{ id: number; value: string; color_code: string | null }>>(
+      `/vendor/attributes/${attributeId}/values`,
+      { value },
+    ),
 };
 
 export const vendorInventoryApi = {

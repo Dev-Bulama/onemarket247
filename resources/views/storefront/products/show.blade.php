@@ -85,6 +85,12 @@
                         @price($range['min']) – @price($range['max'])
                     @elseif ($price !== null)
                         @price($price)
+                    @else
+                        {{-- A Variable product with no active-variation
+                        prices yet (e.g. none added, or all deactivated) —
+                        matches the mobile app's placeholder rather than
+                        rendering a blank price area that looks broken. --}}
+                        <span class="text-gray-400 text-base font-normal">Price unavailable</span>
                     @endif
                 </p>
 

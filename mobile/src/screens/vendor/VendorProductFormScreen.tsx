@@ -148,19 +148,24 @@ export default function VendorProductFormScreen({ route, navigation }: any) {
 
   const handleSubmit = async () => {
     if (!isEdit && !name.trim()) { useToastStore.getState().show('Please enter a product name.', 'error'); return; }
-    const isNewVariable = !isEdit && type === 'variable';
-    if (!isNewVariable && !price.trim()) { useToastStore.getState().show('Please enter a price.', 'error'); return; }
+    // A Variable product is priced per variation (see Product::displayPrice()
+    // on the backend) — its own price/compare_at_price/stock fields are never
+    // shown or sent, whether creating or editing, to match the web vendor
+    // panel's ProductForm and avoid a vendor typing a value here that the
+    // storefront silently ignores.
+    const isVariable = type === 'variable';
+    if (!isVariable && !price.trim()) { useToastStore.getState().show('Please enter a price.', 'error'); return; }
     setSaving(true);
     try {
       if (isEdit) {
         await vendorProductsApi.update(productId!, {
           short_description: shortDescription.trim() || undefined,
           description: description.trim() || undefined,
-          price: toMinorUnits(price) ?? 0,
-          compare_at_price: toMinorUnits(compareAtPrice),
-          manage_stock: manageStock,
-          stock_quantity: stockQuantity.trim() ? parseInt(stockQuantity, 10) : undefined,
-          stock_status: stockStatus,
+          price: isVariable ? undefined : (toMinorUnits(price) ?? 0),
+          compare_at_price: isVariable ? undefined : toMinorUnits(compareAtPrice),
+          manage_stock: isVariable ? undefined : manageStock,
+          stock_quantity: isVariable ? undefined : (stockQuantity.trim() ? parseInt(stockQuantity, 10) : undefined),
+          stock_status: isVariable ? undefined : stockStatus,
           low_stock_threshold: lowStockThreshold.trim() ? parseInt(lowStockThreshold, 10) : undefined,
         });
         useToastStore.getState().show('Product updated');
@@ -175,11 +180,11 @@ export default function VendorProductFormScreen({ route, navigation }: any) {
           categories: categoryIds.length ? categoryIds : undefined,
           short_description: shortDescription.trim() || undefined,
           description: description.trim() || undefined,
-          price: isNewVariable ? undefined : toMinorUnits(price),
-          compare_at_price: isNewVariable ? undefined : toMinorUnits(compareAtPrice),
-          manage_stock: isNewVariable ? undefined : manageStock,
-          stock_quantity: isNewVariable ? undefined : (stockQuantity.trim() ? parseInt(stockQuantity, 10) : undefined),
-          stock_status: isNewVariable ? undefined : stockStatus,
+          price: isVariable ? undefined : toMinorUnits(price),
+          compare_at_price: isVariable ? undefined : toMinorUnits(compareAtPrice),
+          manage_stock: isVariable ? undefined : manageStock,
+          stock_quantity: isVariable ? undefined : (stockQuantity.trim() ? parseInt(stockQuantity, 10) : undefined),
+          stock_status: isVariable ? undefined : stockStatus,
           low_stock_threshold: lowStockThreshold.trim() ? parseInt(lowStockThreshold, 10) : undefined,
           weight: weight.trim() ? parseFloat(weight) : undefined,
           length: length.trim() ? parseFloat(length) : undefined,
@@ -191,7 +196,7 @@ export default function VendorProductFormScreen({ route, navigation }: any) {
           video: video ? { uri: video.uri!, name: video.fileName ?? 'product-video.mp4', type: video.type ?? 'video/mp4' } : undefined,
         });
         useToastStore.getState().show('Product created');
-        if (isNewVariable) {
+        if (isVariable) {
           navigation.replace('VendorProductVariations', { productId: res.data.data.id, productName: res.data.data.name });
         } else {
           navigation.goBack();
@@ -269,7 +274,7 @@ export default function VendorProductFormScreen({ route, navigation }: any) {
         <Text style={styles.label}>Description (optional)</Text>
         <TextInput style={[styles.input, styles.textArea]} value={description} onChangeText={setDescription} placeholder="Full product description" placeholderTextColor={COLORS.placeholder} multiline numberOfLines={5} />
 
-        {(isEdit || type !== 'variable') && (
+        {type !== 'variable' && (
           <>
             <View style={styles.row}>
               <View style={{ flex: 1, marginRight: 8 }}>
@@ -291,13 +296,15 @@ export default function VendorProductFormScreen({ route, navigation }: any) {
           </>
         )}
 
-        {!isEdit && type === 'variable' && (
+        {type === 'variable' && (
           <Text style={styles.variableNote}>
-            Set price and stock per option (colour, size, etc.) after creating this product — you'll be taken to the variations screen next.
+            {isEdit
+              ? 'This product is priced per option, not here. Use "Manage Variations" above to set a price and stock quantity for each colour/size/weight combination.'
+              : "Set price and stock per option (colour, size, etc.) after creating this product — you'll be taken to the variations screen next."}
           </Text>
         )}
 
-        {(isEdit || type !== 'variable') && (
+        {type !== 'variable' && (
         <>
         <Text style={styles.label}>Stock Status</Text>
         <View style={styles.chipRow}>

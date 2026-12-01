@@ -118,6 +118,9 @@ export default function VendorProductVariationsScreen({ route, navigation }: any
             productId={productId}
             variation={editing === 'new' ? null : editing}
             attributes={attributes}
+            onAttributeValueAdded={(attributeId, value) => {
+              setAttributes(prev => prev.map(a => (a.id === attributeId ? { ...a, values: [...a.values, value] } : a)));
+            }}
             onClose={() => setEditing(null)}
             onSaved={saved => {
               setVariations(prev => (editing === 'new' ? [saved, ...prev] : prev.map(v => (v.id === saved.id ? saved : v))));
@@ -130,10 +133,11 @@ export default function VendorProductVariationsScreen({ route, navigation }: any
   );
 }
 
-function VariationSheet({ productId, variation, attributes, onClose, onSaved }: {
+function VariationSheet({ productId, variation, attributes, onAttributeValueAdded, onClose, onSaved }: {
   productId: number;
   variation: VendorProductVariation | null;
   attributes: VendorAttribute[];
+  onAttributeValueAdded: (attributeId: number, value: { id: number; value: string; color_code: string | null }) => void;
   onClose: () => void;
   onSaved: (variation: VendorProductVariation) => void;
 }) {
@@ -145,9 +149,32 @@ function VariationSheet({ productId, variation, attributes, onClose, onSaved }: 
   const [selectedValueIds, setSelectedValueIds] = useState<number[]>(variation?.attributes.map(a => a.value_id) ?? []);
   const [image, setImage] = useState<Asset | null>(null);
   const [saving, setSaving] = useState(false);
+  // Which attribute's "add a custom value" text field is open, plus its
+  // in-progress text — not every attribute's field is shown at once, so
+  // this doubles as which-is-open state.
+  const [customValueAttributeId, setCustomValueAttributeId] = useState<number | null>(null);
+  const [customValueText, setCustomValueText] = useState('');
+  const [addingCustomValue, setAddingCustomValue] = useState(false);
 
   const toggleValue = (id: number) => {
     setSelectedValueIds(prev => (prev.includes(id) ? prev.filter(v => v !== id) : [...prev, id]));
+  };
+
+  const submitCustomValue = async (attributeId: number) => {
+    const text = customValueText.trim();
+    if (!text) return;
+    setAddingCustomValue(true);
+    try {
+      const res = await vendorAttributesApi.addValue(attributeId, text);
+      onAttributeValueAdded(attributeId, res.data.data);
+      setSelectedValueIds(prev => (prev.includes(res.data.data.id) ? prev : [...prev, res.data.data.id]));
+      setCustomValueText('');
+      setCustomValueAttributeId(null);
+    } catch (e) {
+      useToastStore.getState().show(apiErrorMessage(e, 'Could not add this value.'), 'error');
+    } finally {
+      setAddingCustomValue(false);
+    }
   };
 
   const pickImage = () => {
@@ -234,7 +261,34 @@ function VariationSheet({ productId, variation, attributes, onClose, onSaved }: 
                     </TouchableOpacity>
                   );
                 })}
+                <TouchableOpacity
+                  style={styles.addValueChip}
+                  onPress={() => setCustomValueAttributeId(customValueAttributeId === attribute.id ? null : attribute.id)}
+                >
+                  <IonIcon name="add" size={14} color={COLORS.primary} />
+                  <Text style={styles.addValueChipText}>Add custom value</Text>
+                </TouchableOpacity>
               </View>
+
+              {customValueAttributeId === attribute.id && (
+                <View style={styles.customValueRow}>
+                  <TextInput
+                    style={[styles.input, styles.customValueInput]}
+                    value={customValueText}
+                    onChangeText={setCustomValueText}
+                    placeholder={`e.g. a custom ${attribute.name.toLowerCase()}`}
+                    placeholderTextColor={COLORS.placeholder}
+                    autoFocus
+                  />
+                  <TouchableOpacity
+                    style={styles.customValueAddBtn}
+                    onPress={() => submitCustomValue(attribute.id)}
+                    disabled={addingCustomValue}
+                  >
+                    {addingCustomValue ? <ActivityIndicator size="small" color={COLORS.white} /> : <Text style={styles.customValueAddBtnText}>Add</Text>}
+                  </TouchableOpacity>
+                </View>
+              )}
             </View>
           ))}
 
@@ -308,6 +362,15 @@ const styles = StyleSheet.create({
   chipTextActive: { color: COLORS.white },
   swatchDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1, borderColor: COLORS.border },
   swatchDotActive: { borderColor: COLORS.white },
+  addValueChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    borderWidth: 1, borderColor: COLORS.primary, borderStyle: 'dashed', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7,
+  },
+  addValueChipText: { fontSize: 12, color: COLORS.primary, fontWeight: '600' },
+  customValueRow: { flexDirection: 'row', gap: 8, marginTop: 8, alignItems: 'center' },
+  customValueInput: { flex: 1, marginBottom: 0 },
+  customValueAddBtn: { backgroundColor: COLORS.primary, borderRadius: SIZES.borderRadiusSm, paddingHorizontal: 16, paddingVertical: 10, minWidth: 56, alignItems: 'center' },
+  customValueAddBtnText: { color: COLORS.white, fontWeight: '700', fontSize: 13 },
   previewBox: { marginBottom: 8 },
   previewImage: { width: '100%', height: 140, borderRadius: SIZES.borderRadiusSm, backgroundColor: COLORS.grayLight },
   retakeBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 8, backgroundColor: COLORS.text, borderRadius: SIZES.borderRadiusSm, paddingHorizontal: 12, paddingVertical: 6 },

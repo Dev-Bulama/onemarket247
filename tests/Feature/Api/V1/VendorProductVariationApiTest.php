@@ -37,6 +37,65 @@ test('a vendor can list attributes eligible for variations', function () {
         ->and($response->json('data.0.values.0.value'))->toBe('Blue');
 });
 
+/**
+ * Lets a vendor add a value the preset list doesn't have (e.g. "750g"
+ * under Weight) instead of only being able to pick from whatever an
+ * admin already seeded via the Attributes resource.
+ */
+test('a vendor can add a custom value to a variation-eligible attribute', function () {
+    $vendor = Vendor::factory()->create();
+    Store::factory()->create(['vendor_id' => $vendor->id]);
+    $token = variationVendorToken($vendor);
+    $attribute = Attribute::factory()->create(['name' => 'Weight', 'is_variation' => true]);
+
+    $response = $this->withHeader('Authorization', "Bearer {$token}")
+        ->postJson("/api/v1/vendor/attributes/{$attribute->id}/values", ['value' => '750g']);
+
+    $response->assertCreated()
+        ->assertJsonPath('data.value', '750g');
+
+    expect(AttributeValue::where('attribute_id', $attribute->id)->where('slug', '750g')->exists())->toBeTrue();
+});
+
+test('adding the same custom attribute value twice reuses the existing row instead of duplicating it', function () {
+    $vendor = Vendor::factory()->create();
+    Store::factory()->create(['vendor_id' => $vendor->id]);
+    $token = variationVendorToken($vendor);
+    $attribute = Attribute::factory()->create(['is_variation' => true]);
+
+    $this->withHeader('Authorization', "Bearer {$token}")
+        ->postJson("/api/v1/vendor/attributes/{$attribute->id}/values", ['value' => '750g'])
+        ->assertCreated();
+
+    $response = $this->withHeader('Authorization', "Bearer {$token}")
+        ->postJson("/api/v1/vendor/attributes/{$attribute->id}/values", ['value' => '750g']);
+
+    $response->assertCreated();
+    expect(AttributeValue::where('attribute_id', $attribute->id)->count())->toBe(1);
+});
+
+test('a vendor cannot add a custom value to a non-variation attribute', function () {
+    $vendor = Vendor::factory()->create();
+    Store::factory()->create(['vendor_id' => $vendor->id]);
+    $token = variationVendorToken($vendor);
+    $attribute = Attribute::factory()->create(['is_variation' => false]);
+
+    $this->withHeader('Authorization', "Bearer {$token}")
+        ->postJson("/api/v1/vendor/attributes/{$attribute->id}/values", ['value' => '750g'])
+        ->assertNotFound();
+});
+
+test('a custom attribute value made only of symbols is rejected rather than colliding on an empty slug', function () {
+    $vendor = Vendor::factory()->create();
+    Store::factory()->create(['vendor_id' => $vendor->id]);
+    $token = variationVendorToken($vendor);
+    $attribute = Attribute::factory()->create(['is_variation' => true]);
+
+    $this->withHeader('Authorization', "Bearer {$token}")
+        ->postJson("/api/v1/vendor/attributes/{$attribute->id}/values", ['value' => '***'])
+        ->assertStatus(422);
+});
+
 test('a swatch-type attribute\'s values carry their input_type and color_code, so the mobile app can render an actual swatch', function () {
     $vendor = Vendor::factory()->create();
     Store::factory()->create(['vendor_id' => $vendor->id]);

@@ -4,20 +4,26 @@ namespace App\Filament\Vendor\Resources\Products\RelationManagers;
 
 use App\Actions\Inventory\AdjustStockAction;
 use App\Enums\AttributeInputType;
+use App\Models\Attribute;
 use App\Models\AttributeValue;
 use App\Models\ProductVariation;
 use App\Support\Filament\MinorUnitsInput;
 use App\Support\PriceDisplay;
+use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
@@ -26,6 +32,7 @@ use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 
 class VariationsRelationManager extends RelationManager
 {
@@ -184,6 +191,48 @@ class VariationsRelationManager extends RelationManager
                         $record->refresh();
                         $this->attachStagedVariationImage($record);
                         $this->seedInitialVariationStock($record);
+                    }),
+                Action::make('addCustomAttributeValue')
+                    ->label('Add custom value')
+                    ->icon('heroicon-o-plus-circle')
+                    ->color('gray')
+                    ->modalHeading('Add a custom attribute value')
+                    ->modalDescription('Not finding the exact option you need? Add it here — it\'ll then appear below alongside the preset ones.')
+                    ->schema([
+                        Select::make('attribute_id')
+                            ->label('Attribute')
+                            ->options(fn () => Attribute::where('is_variation', true)->orderBy('sort_order')->pluck('name', 'id'))
+                            ->required()
+                            ->live(),
+                        TextInput::make('value')
+                            ->label('Value')
+                            ->required()
+                            ->maxLength(255)
+                            ->helperText('E.g. "750g" for Weight, or "1.2m" for Size.'),
+                        ColorPicker::make('color_code')
+                            ->visible(fn (Get $get) => Attribute::find($get('attribute_id'))?->input_type === AttributeInputType::Swatch),
+                    ])
+                    ->action(function (array $data) {
+                        $slug = Str::slug($data['value']);
+
+                        if ($slug === '') {
+                            Notification::make()
+                                ->title('Please enter a value using letters or numbers.')
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
+                        AttributeValue::firstOrCreate(
+                            ['attribute_id' => $data['attribute_id'], 'slug' => $slug],
+                            ['value' => $data['value'], 'color_code' => $data['color_code'] ?? null],
+                        );
+
+                        Notification::make()
+                            ->title('Value added — pick it from the list below.')
+                            ->success()
+                            ->send();
                     }),
             ])
             ->recordActions([

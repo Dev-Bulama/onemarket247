@@ -237,6 +237,7 @@ Route::prefix('v1')->group(function () {
         Route::delete('products/{product}/variations/{variation}', [ProductVariationController::class, 'destroy']);
 
         Route::get('attributes', [VendorAttributeController::class, 'index']);
+        Route::post('attributes/{attribute}/values', [VendorAttributeController::class, 'storeValue']);
 
         Route::get('inventory', [VendorInventoryController::class, 'index']);
         Route::patch('inventory/{warehouseStock}', [VendorInventoryController::class, 'adjust']);

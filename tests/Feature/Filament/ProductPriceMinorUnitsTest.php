@@ -12,6 +12,8 @@ use App\Filament\Vendor\Resources\Products\Pages\CreateProduct;
 use App\Filament\Vendor\Resources\Products\Pages\EditProduct as VendorEditProduct;
 use App\Filament\Vendor\Resources\Products\Pages\ListProducts as VendorListProducts;
 use App\Filament\Vendor\Resources\Products\RelationManagers\VariationsRelationManager;
+use App\Models\Attribute;
+use App\Models\AttributeValue;
 use App\Models\Product;
 use App\Models\ProductVariation;
 use App\Models\ShippingZone;
@@ -170,6 +172,48 @@ test('a variation price round-trips correctly through the vendor relation manage
         ]);
 
     expect($variation->fresh()->price)->toBe(1499);
+});
+
+test('a vendor can add a custom attribute value from the variations relation manager and immediately pick it', function () {
+    Filament::setCurrentPanel('vendor');
+    $vendor = Vendor::factory()->create();
+    Store::factory()->for($vendor)->create();
+    $product = Product::factory()->for($vendor)->variable()->create();
+    $attribute = Attribute::factory()->create(['name' => 'Weight', 'is_variation' => true]);
+
+    Livewire::actingAs($vendor->user, 'vendor')
+        ->test(VariationsRelationManager::class, [
+            'ownerRecord' => $product,
+            'pageClass' => VendorEditProduct::class,
+        ])
+        ->callTableAction('addCustomAttributeValue', data: [
+            'attribute_id' => $attribute->id,
+            'value' => '750g',
+        ])
+        ->assertHasNoTableActionErrors();
+
+    $value = AttributeValue::where('attribute_id', $attribute->id)->where('slug', '750g')->first();
+    expect($value)->not->toBeNull()->and($value->value)->toBe('750g');
+
+    // The new value must be immediately usable from the ordinary "add a
+    // variation" form — not just sitting in the database — since that's
+    // the entire point of adding it here instead of through the admin's
+    // separate Attributes resource.
+    Livewire::actingAs($vendor->user, 'vendor')
+        ->test(VariationsRelationManager::class, [
+            'ownerRecord' => $product,
+            'pageClass' => VendorEditProduct::class,
+        ])
+        ->callTableAction('create', data: [
+            'sku' => 'VAR-750G',
+            'price' => 9.99,
+            'stock_quantity' => 1,
+            'attributeValues' => [$value->id],
+        ])
+        ->assertHasNoTableActionErrors();
+
+    expect($product->variations()->where('sku', 'VAR-750G')->first()?->attributeValues->pluck('id')->all())
+        ->toBe([$value->id]);
 });
 
 test('a vendor subscription plan price round-trips correctly on the admin form', function () {

@@ -240,3 +240,73 @@ test('a vendor can create a variable product without a base price or stock statu
     $response->assertCreated()->assertJsonPath('data.type', 'variable');
     expect(Product::where('name', 'Variable Widget')->firstOrFail()->price)->toBeNull();
 });
+
+test('a vendor can update a simple product\'s price', function () {
+    $vendor = Vendor::factory()->create();
+    Store::factory()->create(['vendor_id' => $vendor->id]);
+    $token = $vendor->user->createToken('t', ['vendor:*'])->plainTextToken;
+    $product = Product::factory()->create(['vendor_id' => $vendor->id, 'price' => 1000]);
+
+    $this->withHeader('Authorization', "Bearer {$token}")
+        ->patchJson("/api/v1/vendor/products/{$product->id}", [
+            'price' => 1500,
+            'manage_stock' => true,
+            'stock_status' => 'in_stock',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.price.amount', 1500);
+
+    expect($product->fresh()->price)->toBe(1500);
+});
+
+test('omitting price on a simple product update is rejected', function () {
+    $vendor = Vendor::factory()->create();
+    Store::factory()->create(['vendor_id' => $vendor->id]);
+    $token = $vendor->user->createToken('t', ['vendor:*'])->plainTextToken;
+    $product = Product::factory()->create(['vendor_id' => $vendor->id, 'price' => 1000]);
+
+    $this->withHeader('Authorization', "Bearer {$token}")
+        ->patchJson("/api/v1/vendor/products/{$product->id}", [
+            'manage_stock' => true,
+            'stock_status' => 'in_stock',
+        ])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('price');
+});
+
+/**
+ * Regression coverage for a real bug: this endpoint required price,
+ * manage_stock and stock_status unconditionally, with no exemption for
+ * Variable products like store() already has via required_unless:type,
+ * variable — forcing the mobile app's edit form to always collect and
+ * submit a price for a Variable product just to avoid a 422, even
+ * though Product::displayPrice() ignores it for that type and the
+ * storefront shows "--" until real per-variation prices are set.
+ */
+test('a vendor can update a variable product\'s description without supplying a price', function () {
+    $vendor = Vendor::factory()->create();
+    Store::factory()->create(['vendor_id' => $vendor->id]);
+    $token = $vendor->user->createToken('t', ['vendor:*'])->plainTextToken;
+    $product = Product::factory()->variable()->create(['vendor_id' => $vendor->id]);
+
+    $this->withHeader('Authorization', "Bearer {$token}")
+        ->patchJson("/api/v1/vendor/products/{$product->id}", [
+            'description' => 'Comes in several colours and weights.',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.description', 'Comes in several colours and weights.');
+
+    expect($product->fresh()->price)->toBeNull();
+});
+
+test('sending a price when updating a variable product is rejected', function () {
+    $vendor = Vendor::factory()->create();
+    Store::factory()->create(['vendor_id' => $vendor->id]);
+    $token = $vendor->user->createToken('t', ['vendor:*'])->plainTextToken;
+    $product = Product::factory()->variable()->create(['vendor_id' => $vendor->id]);
+
+    $this->withHeader('Authorization', "Bearer {$token}")
+        ->patchJson("/api/v1/vendor/products/{$product->id}", ['price' => 2000])
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('price');
+});

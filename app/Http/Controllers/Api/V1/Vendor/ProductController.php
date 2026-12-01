@@ -46,18 +46,28 @@ class ProductController extends Controller
         return ApiResponse::success(new VendorProductResource($product));
     }
 
+    /**
+     * A Variable product is priced per variation (see
+     * Product::displayPrice()), so its own price/stock fields are
+     * meaningless — unlike store(), which already exempts them via
+     * required_unless:type,variable, type isn't part of this payload
+     * (it's immutable after creation), so the exemption has to be driven
+     * by the existing record instead.
+     */
     public function update(Request $request, Product $product): JsonResponse
     {
         Gate::authorize('update', $product);
 
+        $isVariable = $product->type === ProductType::Variable;
+
         $validated = $request->validate([
             'short_description' => ['nullable', 'string', 'max:2000'],
             'description' => ['nullable', 'string'],
-            'price' => ['required', 'integer', 'min:0'],
+            'price' => [$isVariable ? 'prohibited' : 'required', 'integer', 'min:0'],
             'compare_at_price' => ['nullable', 'integer', 'min:0'],
-            'manage_stock' => ['required', 'boolean'],
+            'manage_stock' => [$isVariable ? 'prohibited' : 'required', 'boolean'],
             'stock_quantity' => ['nullable', 'integer', 'min:0'],
-            'stock_status' => ['required', Rule::enum(StockStatus::class)],
+            'stock_status' => [$isVariable ? 'prohibited' : 'required', Rule::enum(StockStatus::class)],
             'low_stock_threshold' => ['nullable', 'integer', 'min:0'],
         ]);
 
