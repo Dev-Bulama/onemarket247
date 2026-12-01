@@ -27,6 +27,7 @@ class VendorProductVariationResource extends JsonResource
                 'attribute' => $value->attribute->name,
                 'value_id' => $value->id,
                 'value' => $value->value,
+                'color_code' => $value->color_code,
             ])->values(),
         ];
     }

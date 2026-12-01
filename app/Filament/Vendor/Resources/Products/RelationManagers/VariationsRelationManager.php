@@ -3,6 +3,8 @@
 namespace App\Filament\Vendor\Resources\Products\RelationManagers;
 
 use App\Actions\Inventory\AdjustStockAction;
+use App\Enums\AttributeInputType;
+use App\Models\AttributeValue;
 use App\Models\ProductVariation;
 use App\Support\Filament\MinorUnitsInput;
 use App\Support\PriceDisplay;
@@ -23,6 +25,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
 
 class VariationsRelationManager extends RelationManager
 {
@@ -109,7 +112,21 @@ class VariationsRelationManager extends RelationManager
                     ->default(0),
                 CheckboxList::make('attributeValues')
                     ->label('Attribute values')
-                    ->relationship('attributeValues', 'value', fn ($query) => $query->whereHas('attribute', fn ($q) => $q->where('is_variation', true)))
+                    ->relationship('attributeValues', 'value', fn ($query) => $query->whereHas('attribute', fn ($q) => $q->where('is_variation', true))->with('attribute'))
+                    // Plain string labels by default (e.g. "500g"); a
+                    // Swatch-type value (e.g. a Color attribute) gets a
+                    // small colored circle in front of its label, using
+                    // the same color_code the admin's Attributes panel
+                    // already renders as a ColorColumn — otherwise a
+                    // vendor picking "Color" sees nothing but a wall of
+                    // identical-looking checkboxes with no actual color.
+                    ->getOptionLabelFromRecordUsing(fn (AttributeValue $record) => $record->attribute?->input_type === AttributeInputType::Swatch && $record->color_code
+                        ? new HtmlString(sprintf(
+                            '<span class="inline-flex items-center gap-1.5"><span class="inline-block h-4 w-4 rounded-full border border-gray-300" style="background-color: %s"></span>%s</span>',
+                            e($record->color_code),
+                            e($record->value),
+                        ))
+                        : $record->value)
                     ->columns(2),
                 Toggle::make('is_active')
                     ->default(true),

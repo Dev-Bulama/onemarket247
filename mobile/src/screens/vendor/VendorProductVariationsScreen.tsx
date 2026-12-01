@@ -206,15 +206,34 @@ function VariationSheet({ productId, variation, attributes, onClose, onSaved }: 
             <View key={attribute.id}>
               <Text style={styles.label}>{attribute.name}</Text>
               <View style={styles.chipRow}>
-                {attribute.values.map(value => (
-                  <TouchableOpacity
-                    key={value.id}
-                    style={[styles.chip, selectedValueIds.includes(value.id) && styles.chipActive]}
-                    onPress={() => toggleValue(value.id)}
-                  >
-                    <Text style={[styles.chipText, selectedValueIds.includes(value.id) && styles.chipTextActive]}>{value.value}</Text>
-                  </TouchableOpacity>
-                ))}
+                {attribute.values.map(value => {
+                  const isSelected = selectedValueIds.includes(value.id);
+                  // A Swatch-type attribute (e.g. Color) shows an actual
+                  // colored circle from its color_code instead of just a
+                  // text chip — otherwise "Red"/"Blue"/"Green" are
+                  // indistinguishable at a glance, same gap this closes
+                  // on the web vendor panel's variation picker.
+                  const isSwatch = attribute.input_type === 'swatch' && !!value.color_code;
+
+                  return (
+                    <TouchableOpacity
+                      key={value.id}
+                      style={[styles.chip, isSelected && styles.chipActive]}
+                      onPress={() => toggleValue(value.id)}
+                    >
+                      {isSwatch && (
+                        <View
+                          style={[
+                            styles.swatchDot,
+                            { backgroundColor: value.color_code as string },
+                            isSelected && styles.swatchDotActive,
+                          ]}
+                        />
+                      )}
+                      <Text style={[styles.chipText, isSelected && styles.chipTextActive]}>{value.value}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             </View>
           ))}
@@ -280,10 +299,15 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: '600', color: COLORS.text, marginBottom: 6, marginTop: 12 },
   input: { borderWidth: 1, borderColor: COLORS.border, borderRadius: SIZES.borderRadiusSm, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13, color: COLORS.text, backgroundColor: COLORS.grayLight },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1, borderColor: COLORS.border, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
+  chip: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    borderWidth: 1, borderColor: COLORS.border, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7,
+  },
   chipActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
   chipText: { fontSize: 12, color: COLORS.text, fontWeight: '600' },
   chipTextActive: { color: COLORS.white },
+  swatchDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1, borderColor: COLORS.border },
+  swatchDotActive: { borderColor: COLORS.white },
   previewBox: { marginBottom: 8 },
   previewImage: { width: '100%', height: 140, borderRadius: SIZES.borderRadiusSm, backgroundColor: COLORS.grayLight },
   retakeBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 8, backgroundColor: COLORS.text, borderRadius: SIZES.borderRadiusSm, paddingHorizontal: 12, paddingVertical: 6 },

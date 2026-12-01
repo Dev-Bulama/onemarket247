@@ -29,6 +29,7 @@ class DatabaseSeeder extends Seeder
             PaymentGatewaySeeder::class,
             CommissionRuleSeeder::class,
             ShippingSeeder::class,
+            VariationAttributeSeeder::class,
             EmailTemplateSeeder::class,
             LegalPageSeeder::class,
         ]);

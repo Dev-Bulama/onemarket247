@@ -118,6 +118,7 @@ export interface ProductImage {
 export interface ProductVariationAttribute {
   attribute: string;
   value: string;
+  color_code?: string | null;
 }
 
 export interface ProductVariation {

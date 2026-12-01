@@ -1,6 +1,8 @@
 <?php
 
 use App\Enums\SpotlightDisplayArea;
+use App\Models\Attribute;
+use App\Models\AttributeValue;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\City;
@@ -183,6 +185,23 @@ test('product detail includes each variation\'s sku and photo', function () {
     $data = collect($response->json('data.variations'))->firstWhere('id', $variation->id);
     expect($data['sku'])->toBe('VAR-RED')
         ->and($data['image'])->not->toBeNull();
+});
+
+test('product detail exposes each variation attribute\'s color_code, so the mobile/web picker can render an actual swatch', function () {
+    $product = Product::factory()->variable()->create();
+    $variation = ProductVariation::factory()->create(['product_id' => $product->id]);
+
+    $colorAttribute = Attribute::factory()->swatch()->create(['name' => 'Color']);
+    $red = AttributeValue::factory()->for($colorAttribute)->create(['value' => 'Red', 'color_code' => '#FF0000']);
+    $variation->attributeValues()->attach($red->id);
+
+    $response = $this->getJson("/api/v1/products/{$product->slug}")->assertOk();
+
+    $data = collect($response->json('data.variations'))->firstWhere('id', $variation->id);
+    $attribute = collect($data['attributes'])->firstWhere('attribute', 'Color');
+
+    expect($attribute['value'])->toBe('Red')
+        ->and($attribute['color_code'])->toBe('#FF0000');
 });
 
 test('store index, show, and products endpoints all work', function () {

@@ -64,6 +64,7 @@ class ProductDetailResource extends JsonResource
                 'attributes' => $variation->attributeValues->map(fn ($value) => [
                     'attribute' => $value->attribute->name,
                     'value' => $value->value,
+                    'color_code' => $value->color_code,
                 ])->values(),
             ])->values(),
             'vendor' => $this->vendor?->store ? [

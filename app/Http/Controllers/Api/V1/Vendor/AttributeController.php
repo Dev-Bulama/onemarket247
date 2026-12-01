@@ -24,9 +24,11 @@ class AttributeController extends Controller
             ->map(fn (Attribute $attribute) => [
                 'id' => $attribute->id,
                 'name' => $attribute->name,
+                'input_type' => $attribute->input_type->value,
                 'values' => $attribute->values->map(fn ($value) => [
                     'id' => $value->id,
                     'value' => $value->value,
+                    'color_code' => $value->color_code,
                 ])->values(),
             ]);
 

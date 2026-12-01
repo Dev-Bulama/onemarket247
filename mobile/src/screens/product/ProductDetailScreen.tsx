@@ -94,13 +94,19 @@ export default function ProductDetailScreen({ route, navigation }: any) {
     }
   };
 
+  // Keyed by attribute name -> its distinct values, each carrying its own
+  // color_code when the backing attribute is Swatch-type (e.g. Color) so
+  // the picker below can render an actual colored circle instead of a
+  // plain text chip for "Red"/"Blue"/"Green".
   const attributeGroups = useMemo(() => {
-    if (!product) return {} as Record<string, string[]>;
-    const groups: Record<string, string[]> = {};
+    if (!product) return {} as Record<string, { value: string; color_code?: string | null }[]>;
+    const groups: Record<string, { value: string; color_code?: string | null }[]> = {};
     product.variations.forEach(v => {
       v.attributes.forEach(a => {
         groups[a.attribute] = groups[a.attribute] ?? [];
-        if (!groups[a.attribute].includes(a.value)) groups[a.attribute].push(a.value);
+        if (!groups[a.attribute].some(existing => existing.value === a.value)) {
+          groups[a.attribute].push({ value: a.value, color_code: a.color_code });
+        }
       });
     });
     return groups;
@@ -330,15 +336,29 @@ export default function ProductDetailScreen({ route, navigation }: any) {
             <View key={attribute} style={styles.variationSection}>
               <Text style={styles.variationLabel}>Select {attribute}: {selectedAttributes[attribute] ?? ''}</Text>
               <View style={styles.variationRow}>
-                {values.map(value => (
-                  <TouchableOpacity
-                    key={value}
-                    style={[styles.variationChip, selectedAttributes[attribute] === value && styles.variationChipActive]}
-                    onPress={() => setSelectedAttributes(prev => ({ ...prev, [attribute]: value }))}
-                  >
-                    <Text style={[styles.variationChipText, selectedAttributes[attribute] === value && styles.variationChipTextActive]}>{value}</Text>
-                  </TouchableOpacity>
-                ))}
+                {values.map(({ value, color_code }) => {
+                  const isSelected = selectedAttributes[attribute] === value;
+                  const isSwatch = !!color_code;
+
+                  return (
+                    <TouchableOpacity
+                      key={value}
+                      style={[styles.variationChip, isSelected && styles.variationChipActive]}
+                      onPress={() => setSelectedAttributes(prev => ({ ...prev, [attribute]: value }))}
+                    >
+                      {isSwatch && (
+                        <View
+                          style={[
+                            styles.variationSwatchDot,
+                            { backgroundColor: color_code as string },
+                            isSelected && styles.variationSwatchDotActive,
+                          ]}
+                        />
+                      )}
+                      <Text style={[styles.variationChipText, isSelected && styles.variationChipTextActive]}>{value}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
               </View>
             </View>
           ))}
@@ -540,10 +560,15 @@ const styles = StyleSheet.create({
   variationSection: { marginTop: 18 },
   variationLabel: { fontSize: 13, fontWeight: '700', color: COLORS.text, marginBottom: 8, marginTop: 14 },
   variationRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  variationChip: { borderWidth: 1, borderColor: COLORS.border, borderRadius: SIZES.borderRadiusSm, paddingHorizontal: 14, paddingVertical: 8 },
+  variationChip: {
+    flexDirection: 'row', alignItems: 'center', gap: 6,
+    borderWidth: 1, borderColor: COLORS.border, borderRadius: SIZES.borderRadiusSm, paddingHorizontal: 14, paddingVertical: 8,
+  },
   variationChipActive: { borderColor: COLORS.primary, backgroundColor: '#FFF3EB' },
   variationChipText: { fontSize: 13, color: COLORS.text },
   variationChipTextActive: { color: COLORS.primary, fontWeight: '700' },
+  variationSwatchDot: { width: 14, height: 14, borderRadius: 7, borderWidth: 1, borderColor: COLORS.border },
+  variationSwatchDotActive: { borderColor: COLORS.primary },
 
   qtyRow: { flexDirection: 'row', alignItems: 'center' },
   qtyBtn: { width: 34, height: 34, borderRadius: 8, borderWidth: 1, borderColor: COLORS.border, alignItems: 'center', justifyContent: 'center' },

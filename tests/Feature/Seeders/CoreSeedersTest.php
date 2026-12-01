@@ -1,5 +1,8 @@
 <?php
 
+use App\Enums\AttributeInputType;
+use App\Models\Attribute;
+use App\Models\AttributeValue;
 use App\Models\Country;
 use App\Models\Currency;
 use App\Models\Language;
@@ -9,6 +12,7 @@ use Database\Seeders\CurrencySeeder;
 use Database\Seeders\LanguageSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\SettingsSeeder;
+use Database\Seeders\VariationAttributeSeeder;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -70,4 +74,45 @@ test('settings seeder seeds the baseline platform settings', function () {
     (new SettingsSeeder)->run();
 
     expect(Setting::where('key', 'app.default_currency')->value('value'))->toBe('NGN');
+});
+
+test('variation attribute seeder creates Weight, Size and Color as variation-eligible attributes', function () {
+    (new VariationAttributeSeeder)->run();
+
+    $weight = Attribute::where('slug', 'weight')->first();
+    $size = Attribute::where('slug', 'size')->first();
+    $color = Attribute::where('slug', 'color')->first();
+
+    expect($weight)->not->toBeNull()
+        ->and($weight->input_type)->toBe(AttributeInputType::Select)
+        ->and($weight->is_variation)->toBeTrue()
+        ->and($weight->values()->pluck('value')->all())->toContain('250g', '500g', '1kg', '2kg', '5kg')
+        ->and($size)->not->toBeNull()
+        ->and($size->input_type)->toBe(AttributeInputType::Select)
+        ->and($size->is_variation)->toBeTrue()
+        // All four unit systems the site owner asked for are represented.
+        ->and($size->values()->pluck('value')->all())->toContain('30cm', '12in', '2ft', '2m')
+        ->and($color)->not->toBeNull()
+        ->and($color->input_type)->toBe(AttributeInputType::Swatch)
+        ->and($color->is_variation)->toBeTrue();
+
+    $red = $color->values()->where('value', 'Red')->first();
+    expect($red)->not->toBeNull()
+        ->and($red->color_code)->toBe('#FF0000');
+});
+
+test('variation attribute seeder is idempotent and fills in gaps without duplicating existing rows', function () {
+    (new VariationAttributeSeeder)->run();
+    $attributeCount = Attribute::count();
+    $valueCount = AttributeValue::count();
+
+    // Simulate an admin having already added one extra Color value by hand.
+    $color = Attribute::where('slug', 'color')->firstOrFail();
+    $color->values()->create(['value' => 'Teal', 'slug' => 'teal', 'color_code' => '#008080', 'sort_order' => 99]);
+
+    (new VariationAttributeSeeder)->run();
+
+    expect(Attribute::count())->toBe($attributeCount)
+        ->and(AttributeValue::count())->toBe($valueCount + 1)
+        ->and($color->values()->where('slug', 'teal')->exists())->toBeTrue();
 });

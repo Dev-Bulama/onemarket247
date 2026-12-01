@@ -37,6 +37,22 @@ test('a vendor can list attributes eligible for variations', function () {
         ->and($response->json('data.0.values.0.value'))->toBe('Blue');
 });
 
+test('a swatch-type attribute\'s values carry their input_type and color_code, so the mobile app can render an actual swatch', function () {
+    $vendor = Vendor::factory()->create();
+    Store::factory()->create(['vendor_id' => $vendor->id]);
+    $token = variationVendorToken($vendor);
+
+    $attribute = Attribute::factory()->swatch()->create(['name' => 'Color', 'is_variation' => true]);
+    $value = AttributeValue::factory()->for($attribute)->create(['value' => 'Red', 'color_code' => '#FF0000']);
+
+    $response = $this->withHeader('Authorization', "Bearer {$token}")->getJson('/api/v1/vendor/attributes');
+
+    $response->assertOk()
+        ->assertJsonPath('data.0.input_type', 'swatch')
+        ->assertJsonPath('data.0.values.0.value', $value->value)
+        ->assertJsonPath('data.0.values.0.color_code', '#FF0000');
+});
+
 test('a vendor can create a variation for their own variable product, with real stock seeded', function () {
     $vendor = Vendor::factory()->create();
     Store::factory()->create(['vendor_id' => $vendor->id]);

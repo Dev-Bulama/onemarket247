@@ -177,7 +177,18 @@
                     <div class="mt-2 divide-y divide-gray-200 border border-gray-200 rounded-md">
                         @foreach ($product->variations as $variation)
                             <div class="flex items-center justify-between px-3 py-2 text-sm">
-                                <span class="text-gray-700">{{ $variation->attributeValues->pluck('value')->implode(' / ') }}</span>
+                                <span class="text-gray-700 inline-flex items-center gap-1.5">
+                                    @foreach ($variation->attributeValues as $value)
+                                        @if ($value->attribute?->input_type === \App\Enums\AttributeInputType::Swatch && $value->color_code)
+                                            <span
+                                                class="inline-block h-3.5 w-3.5 rounded-full border border-gray-300 align-middle"
+                                                style="background-color: {{ $value->color_code }}"
+                                                title="{{ $value->value }}"
+                                            ></span>
+                                        @endif
+                                    @endforeach
+                                    {{ $variation->attributeValues->pluck('value')->implode(' / ') }}
+                                </span>
                                 <span class="flex items-center gap-3">
                                     <span class="font-medium text-gray-900">@price($variation->price)</span>
                                     <span class="text-xs {{ $variation->isInStock() ? 'text-green-600' : 'text-red-600' }}">

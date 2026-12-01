@@ -54,6 +54,7 @@ export interface VendorProductVariationAttribute {
   attribute: string;
   value_id: number;
   value: string;
+  color_code?: string | null;
 }
 
 export interface VendorProductVariation {
@@ -71,11 +72,16 @@ export interface VendorProductVariation {
 export interface VendorAttributeValue {
   id: number;
   value: string;
+  color_code?: string | null;
 }
 
 export interface VendorAttribute {
   id: number;
   name: string;
+  // 'select' | 'swatch' | 'text' — see App\Enums\AttributeInputType. Only
+  // 'swatch' values carry a meaningful color_code; render everything else
+  // as a plain chip.
+  input_type: string;
   values: VendorAttributeValue[];
 }
 
