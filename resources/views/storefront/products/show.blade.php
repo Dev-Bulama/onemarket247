@@ -180,9 +180,16 @@
                                 <span class="text-gray-700 inline-flex items-center gap-1.5">
                                     @foreach ($variation->attributeValues as $value)
                                         @if ($value->attribute?->input_type === \App\Enums\AttributeInputType::Swatch && $value->color_code)
+                                            {{-- Fully inline styling, not Tailwind utility classes: this
+                                                 page loads Tailwind from the Play CDN script, which compiles
+                                                 classes it finds in the DOM at runtime, so utility classes do
+                                                 work here in practice — but the identical class-based
+                                                 approach silently failed to render at all in the Filament
+                                                 vendor panel (precompiled/purged CSS, no on-the-fly compiler),
+                                                 so this stays inline too for the same guarantee regardless of
+                                                 which CSS pipeline ends up serving this page. --}}
                                             <span
-                                                class="inline-block h-3.5 w-3.5 rounded-full border border-gray-300 align-middle"
-                                                style="background-color: {{ $value->color_code }}"
+                                                style="display:inline-block;width:14px;height:14px;border-radius:9999px;border:1px solid #d1d5db;vertical-align:middle;background-color:{{ $value->color_code }}"
                                                 title="{{ $value->value }}"
                                             ></span>
                                         @endif

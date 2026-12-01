@@ -120,9 +120,17 @@ class VariationsRelationManager extends RelationManager
                     // already renders as a ColorColumn — otherwise a
                     // vendor picking "Color" sees nothing but a wall of
                     // identical-looking checkboxes with no actual color.
+                    // Every visual property is inline (no Tailwind utility
+                    // classes): Filament's panel CSS is precompiled/purged
+                    // against Filament's own package source, so a class
+                    // combination that only ever appears inside this
+                    // dynamically-built string — never in a real template
+                    // file Filament's build could scan — silently has no
+                    // effect; confirmed by inspecting the live rendered
+                    // page, the span was present but visually invisible.
                     ->getOptionLabelFromRecordUsing(fn (AttributeValue $record) => $record->attribute?->input_type === AttributeInputType::Swatch && $record->color_code
                         ? new HtmlString(sprintf(
-                            '<span class="inline-flex items-center gap-1.5"><span class="inline-block h-4 w-4 rounded-full border border-gray-300" style="background-color: %s"></span>%s</span>',
+                            '<span style="display:inline-flex;align-items:center;gap:6px"><span style="display:inline-block;width:16px;height:16px;border-radius:9999px;border:1px solid #d1d5db;background-color:%s"></span>%s</span>',
                             e($record->color_code),
                             e($record->value),
                         ))
