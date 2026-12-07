@@ -7,7 +7,9 @@ use App\Models\Category;
 use App\Models\OrderItem;
 use App\Models\Product;
 use App\Models\ProductReview;
+use App\Models\Store;
 use App\Models\User;
+use App\Models\Vendor;
 use Database\Seeders\DemoCatalogSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -70,16 +72,20 @@ class ResetDemoCatalog extends Command
             Brand::withTrashed()->whereIn('name', DemoCatalogSeeder::BRANDS)->get()
                 ->each(fn (Brand $brand) => $brand->forceDelete());
 
-            $demoUsers = User::where('email', 'like', '%@onemarket247-demo.test')->get();
+            // Matched by name/email rather than by walking user->vendor->store,
+            // because a vendor deleted outside the app (the same raw-delete
+            // bypass vendors:repair-orphaned-accounts exists for) can leave a
+            // store behind with no vendor to reach it through at all — that
+            // orphan then collides on its unique slug the next time this
+            // seeder tries to recreate it.
+            Store::withTrashed()->whereIn('name', DemoCatalogSeeder::VENDOR_NAMES)->get()
+                ->each(fn (Store $store) => $store->forceDelete());
 
-            foreach ($demoUsers as $user) {
-                if ($vendor = $user->vendor) {
-                    $vendor->store()->withoutGlobalScopes()->first()?->forceDelete();
-                    $vendor->forceDelete();
-                }
+            Vendor::withTrashed()->whereIn('business_name', DemoCatalogSeeder::VENDOR_NAMES)->get()
+                ->each(fn (Vendor $vendor) => $vendor->forceDelete());
 
-                $user->forceDelete();
-            }
+            User::where('email', 'like', '%@onemarket247-demo.test')->get()
+                ->each(fn (User $user) => $user->forceDelete());
         });
 
         $this->info('Demo catalog cleared. Run `php artisan db:seed --class=DemoCatalogSeeder --force` to reseed with icons and real photos.');

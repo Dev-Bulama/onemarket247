@@ -99,7 +99,7 @@ class DemoCatalogSeeder extends Seeder
         'Wireless Phone Charging Pad',
     ];
 
-    private const VENDOR_NAMES = [
+    public const VENDOR_NAMES = [
         'Prime Trading Co.', 'Northstar Retail Ltd', 'Coastal Supplies Inc.',
         'Urban Market Group', 'Golden Gate Traders',
     ];

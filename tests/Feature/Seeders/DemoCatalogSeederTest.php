@@ -11,6 +11,8 @@ use App\Models\PackingSlip;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Shipment;
+use App\Models\Store;
+use App\Models\Vendor;
 use App\Models\VendorOrder;
 use Database\Seeders\DemoCatalogSeeder;
 use Illuminate\Support\Facades\Artisan;
@@ -113,4 +115,33 @@ test('demo-catalog:reset clears a fully fulfilled demo order (packing slip, ship
         ->and(OrderItem::whereKey($item->id)->exists())->toBeFalse()
         ->and(VendorOrder::withoutGlobalScopes()->whereKey($vendorOrder->id)->exists())->toBeFalse()
         ->and(Order::whereKey($order->id)->exists())->toBeFalse();
+});
+
+/**
+ * Reproduces the production incident: a demo store ("Prime Trading Co.")
+ * was left behind by a vendor deletion that bypassed Eloquent entirely (the
+ * same class of raw-delete bug vendors:repair-orphaned-accounts exists
+ * for), so no User row with a matching demo email existed any more.
+ * demo-catalog:reset's old cleanup only ever found a demo vendor/store by
+ * walking user->vendor->store from a `...@onemarket247-demo.test` email,
+ * so this store — unreachable that way — survived every reset and
+ * collided on its unique slug the next time DemoCatalogSeeder tried to
+ * recreate it. The real raw-delete mechanism isn't reproducible under this
+ * suite's enforced sqlite FK checks (see VendorOnboardingTest's note on the
+ * same limitation), so this asserts the actual fix directly: the store and
+ * vendor are now matched and removed by their known seeded name, with no
+ * dependency on a matching User row existing at all.
+ */
+test('demo-catalog:reset removes a demo store/vendor by name even with no matching demo-domain user left to reach it through', function () {
+    $vendor = Vendor::factory()->create(['business_name' => 'Prime Trading Co.']);
+    Store::factory()->create(['vendor_id' => $vendor->id, 'name' => 'Prime Trading Co.', 'slug' => 'prime-trading-co']);
+
+    Artisan::call('demo-catalog:reset', ['--force' => true]);
+
+    expect(Store::withTrashed()->where('slug', 'prime-trading-co')->exists())->toBeFalse()
+        ->and(Vendor::withTrashed()->whereKey($vendor->id)->exists())->toBeFalse();
+
+    Artisan::call('db:seed', ['--class' => DemoCatalogSeeder::class]);
+
+    expect(Store::where('slug', 'prime-trading-co')->count())->toBe(1);
 });
