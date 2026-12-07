@@ -136,6 +136,76 @@ test('recording shipment events from the relation manager advances the vendor or
     expect($vendorOrder->fresh()->status)->toBe(VendorOrderStatus::Delivered);
 });
 
+/**
+ * Covers item 6 of the user's priority list ("assigning logistic service"):
+ * a vendor (or admin) picks the carrier when the shipment is first created,
+ * but nothing let anyone change it afterward — this is the admin's
+ * override for correcting a vendor's choice or swapping carriers mid-delivery.
+ */
+test('an admin can reassign a shipment to a different carrier', function () {
+    $admin = shippingAdminUser();
+    $vendorOrder = VendorOrder::factory()->create(['status' => VendorOrderStatus::ReadyForPickup]);
+    $originalCarrier = ShippingCarrier::factory()->create();
+    $newCarrier = ShippingCarrier::factory()->create();
+
+    Filament::setCurrentPanel('admin');
+
+    Livewire::actingAs($admin, 'admin')
+        ->test(ShipmentsRelationManager::class, [
+            'ownerRecord' => $vendorOrder,
+            'pageClass' => ViewVendorOrder::class,
+        ])
+        ->callTableAction('createShipment', data: [
+            'shipping_carrier_id' => $originalCarrier->id,
+            'tracking_number' => 'TRACK999',
+        ]);
+
+    $shipment = $vendorOrder->fresh()->shipments->first();
+
+    Livewire::actingAs($admin, 'admin')
+        ->test(ShipmentsRelationManager::class, [
+            'ownerRecord' => $vendorOrder->fresh(),
+            'pageClass' => ViewVendorOrder::class,
+        ])
+        ->callTableAction('reassignCarrier', $shipment, data: [
+            'shipping_carrier_id' => $newCarrier->id,
+            'tracking_number' => 'NEWTRACK123',
+        ])
+        ->assertHasNoTableActionErrors();
+
+    expect($shipment->fresh())
+        ->shipping_carrier_id->toBe($newCarrier->id)
+        ->tracking_number->toBe('NEWTRACK123');
+});
+
+test('the reassignCarrier action is hidden once the shipment is delivered', function () {
+    $admin = shippingAdminUser();
+    $vendorOrder = VendorOrder::factory()->create(['status' => VendorOrderStatus::ReadyForPickup]);
+    $carrier = ShippingCarrier::factory()->create();
+
+    Filament::setCurrentPanel('admin');
+
+    Livewire::actingAs($admin, 'admin')
+        ->test(ShipmentsRelationManager::class, [
+            'ownerRecord' => $vendorOrder,
+            'pageClass' => ViewVendorOrder::class,
+        ])
+        ->callTableAction('createShipment', data: [
+            'shipping_carrier_id' => $carrier->id,
+            'tracking_number' => 'TRACK999',
+        ]);
+
+    $shipment = $vendorOrder->fresh()->shipments->first();
+    $shipment->update(['status' => ShipmentStatus::Delivered]);
+
+    Livewire::actingAs($admin, 'admin')
+        ->test(ShipmentsRelationManager::class, [
+            'ownerRecord' => $vendorOrder->fresh(),
+            'pageClass' => ViewVendorOrder::class,
+        ])
+        ->assertTableActionHidden('reassignCarrier', $shipment);
+});
+
 test('the createShipment action is hidden once the vendor order is no longer ready for pickup', function () {
     $admin = shippingAdminUser();
     $vendorOrder = VendorOrder::factory()->create(['status' => VendorOrderStatus::Processing]);

@@ -23,6 +23,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
@@ -111,6 +112,30 @@ class ShipmentsRelationManager extends RelationManager
                     }),
             ])
             ->recordActions([
+                // The vendor (or an earlier admin action) picks the carrier
+                // when the shipment is first created; this is the admin's
+                // override for afterward — correcting a vendor's choice, or
+                // swapping carriers mid-delivery — since nothing else here
+                // lets a carrier/tracking number be changed once set.
+                Action::make('reassignCarrier')
+                    ->label('Reassign carrier')
+                    ->icon(Heroicon::OutlinedTruck)
+                    ->visible(fn (Shipment $record) => ! in_array($record->status, [ShipmentStatus::Delivered, ShipmentStatus::Returned], true))
+                    ->schema(fn (Shipment $record) => [
+                        Select::make('shipping_carrier_id')
+                            ->label('Carrier')
+                            ->options(fn () => ShippingCarrier::where('is_active', true)->pluck('name', 'id'))
+                            ->default($record->shipping_carrier_id),
+                        TextInput::make('tracking_number')
+                            ->default($record->tracking_number),
+                    ])
+                    ->action(function (Shipment $record, array $data) {
+                        $record->update([
+                            'shipping_carrier_id' => $data['shipping_carrier_id'] ?: null,
+                            'tracking_number' => $data['tracking_number'] ?: null,
+                        ]);
+                        Notification::make()->title('Carrier reassigned')->success()->send();
+                    }),
                 Action::make('recordEvent')
                     ->label('Record event')
                     ->visible(fn (Shipment $record) => ! in_array($record->status, [ShipmentStatus::Delivered, ShipmentStatus::Returned], true))
