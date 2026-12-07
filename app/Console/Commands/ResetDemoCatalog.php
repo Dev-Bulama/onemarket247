@@ -38,6 +38,8 @@ class ResetDemoCatalog extends Command
             foreach ($products as $product) {
                 foreach (OrderItem::where('product_id', $product->id)->get() as $item) {
                     $vendorOrder = $item->vendorOrder;
+                    $item->commission()->delete();
+                    $item->taxSnapshot()->delete();
                     $item->delete();
 
                     if ($vendorOrder) {

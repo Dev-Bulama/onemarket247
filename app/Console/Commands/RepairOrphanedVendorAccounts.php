@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Models\VendorApplication;
 use Illuminate\Console\Command;
+use Illuminate\Database\QueryException;
 
 /**
  * Repair for accounts left behind by a deletion that bypassed the app's own
@@ -66,8 +67,12 @@ class RepairOrphanedVendorAccounts extends Command
             $this->line("- Ghost user account: {$user->email} (id {$user->id}) has no vendor record at all, even trashed — this is what's blocking re-registration with this email.");
 
             if ($force) {
-                $user->delete();
-                $this->line('  deleted.');
+                try {
+                    $user->delete();
+                    $this->line('  deleted.');
+                } catch (QueryException $e) {
+                    $this->error("  could not delete — this account is still referenced elsewhere (e.g. an order placed as a customer under the same login): {$e->getMessage()}");
+                }
             }
         }
 

@@ -2,6 +2,7 @@
 
 use App\Enums\VendorApplicationStatus;
 use App\Models\Currency;
+use App\Models\Order;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\Vendor;
@@ -224,6 +225,29 @@ test("vendors:repair-orphaned-accounts' stale-application check correctly ignore
     // clearing vendor_id here would wrongly let a suspended vendor's email
     // free up for re-registration while their account still exists.
     expect($application->refresh()->vendor_id)->toBe($vendor->id);
+});
+
+/**
+ * Reproduces a production incident: a ghost vendor-owner who had also
+ * placed a real order under the same login (orders.customer_id) could not
+ * be deleted at all — orders.customer_id was restrictOnDelete before the
+ * change_orders_customer_id_to_null_on_delete migration, so --force blew up
+ * with an uncaught QueryException and halted the rest of the batch. Once
+ * migrated (as this suite always is), the delete just nulls customer_id and
+ * keeps the order's history intact; the command's try/catch around the
+ * delete is additional defense-in-depth for any future FK this doesn't
+ * anticipate, which is not independently reproducible here since no other
+ * restrictOnDelete foreign key to users remains in the schema.
+ */
+test('vendors:repair-orphaned-accounts deletes a ghost vendor-owner who also placed a real order as a customer', function () {
+    $user = User::factory()->vendorOwner()->create(['email' => 'ghostcustomer@example.com']);
+    $order = Order::factory()->create(['customer_id' => $user->id]);
+
+    $this->artisan('vendors:repair-orphaned-accounts', ['--email' => 'ghostcustomer@example.com', '--force' => true])
+        ->assertSuccessful();
+
+    expect(User::where('email', 'ghostcustomer@example.com')->exists())->toBeFalse()
+        ->and($order->refresh()->customer_id)->toBeNull();
 });
 
 test('required documents must be uploaded', function () {

@@ -2,6 +2,9 @@
 
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\OrderItem;
+use App\Models\OrderItemCommission;
+use App\Models\OrderItemTaxSnapshot;
 use App\Models\Product;
 use Database\Seeders\DemoCatalogSeeder;
 use Illuminate\Support\Facades\Artisan;
@@ -52,4 +55,27 @@ test('demo-catalog:reset clears the seeded data so the seeder can run again with
     Artisan::call('db:seed', ['--class' => DemoCatalogSeeder::class]);
 
     expect(Product::where('sku', 'like', 'DEMO-%')->count())->toBe(25);
+});
+
+/**
+ * Reproduces a production failure: a demo product that was actually bought
+ * (so its order item has a commission + tax snapshot row, both
+ * restrictOnDelete on order_item_id) made demo-catalog:reset blow up with an
+ * SQLSTATE 23000 integrity-constraint error and roll back the whole
+ * transaction, leaving the demo catalog untouched.
+ */
+test('demo-catalog:reset clears a demo order item even when it has a commission and tax snapshot', function () {
+    Artisan::call('db:seed', ['--class' => DemoCatalogSeeder::class]);
+    $product = Product::where('sku', 'like', 'DEMO-%')->first();
+
+    $item = OrderItem::factory()->create(['product_id' => $product->id]);
+    OrderItemCommission::factory()->create(['order_item_id' => $item->id]);
+    OrderItemTaxSnapshot::factory()->create(['order_item_id' => $item->id]);
+
+    Artisan::call('demo-catalog:reset', ['--force' => true]);
+
+    expect(Product::where('sku', 'like', 'DEMO-%')->count())->toBe(0)
+        ->and(OrderItem::whereKey($item->id)->exists())->toBeFalse()
+        ->and(OrderItemCommission::where('order_item_id', $item->id)->exists())->toBeFalse()
+        ->and(OrderItemTaxSnapshot::where('order_item_id', $item->id)->exists())->toBeFalse();
 });
