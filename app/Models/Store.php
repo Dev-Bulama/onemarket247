@@ -63,6 +63,20 @@ class Store extends Model
         return $this->hasMany(StoreStaff::class);
     }
 
+    /**
+     * A short "City, State, Country" locality line for places (the product
+     * page, a storefront vendor card) that want to show roughly where a
+     * vendor ships from without the full street address — unlike the store
+     * page's own address block, this doesn't require $address to be filled
+     * in, since city/state/country are commonly set even when it isn't.
+     */
+    public function locationLabel(): ?string
+    {
+        $parts = array_filter([$this->city?->name, $this->state?->name, $this->country?->name]);
+
+        return $parts === [] ? null : implode(', ', $parts);
+    }
+
     public function addresses(): MorphMany
     {
         return $this->morphMany(Address::class, 'addressable');

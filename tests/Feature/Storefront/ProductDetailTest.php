@@ -1,8 +1,11 @@
 <?php
 
 use App\Models\AttributeValue;
+use App\Models\City;
+use App\Models\Country;
 use App\Models\Product;
 use App\Models\ProductVariation;
+use App\Models\State;
 use App\Models\Store;
 use App\Models\Vendor;
 use Illuminate\Http\UploadedFile;
@@ -127,4 +130,31 @@ test('the product page links to its vendors store', function () {
     $response = $this->get(route('products.show', $product));
 
     $response->assertOk()->assertSee($store->name);
+});
+
+/**
+ * Previously missing on both web and mobile (not a mobile-only gap) —
+ * see Store::locationLabel(). Works off city/state/country rather than
+ * the store's own address field, since that's often left blank even when
+ * a location was picked during registration.
+ */
+test('the product page shows the vendors location', function () {
+    $vendor = Vendor::factory()->create();
+    $country = Country::factory()->create(['name' => 'Nigeria']);
+    $state = State::factory()->create(['name' => 'Lagos', 'country_id' => $country->id]);
+    $city = City::factory()->create(['name' => 'Ikeja', 'state_id' => $state->id]);
+    Store::factory()->for($vendor)->create(['city_id' => $city->id, 'state_id' => $state->id, 'country_id' => $country->id]);
+    $product = Product::factory()->create(['vendor_id' => $vendor->id]);
+
+    $response = $this->get(route('products.show', $product));
+
+    $response->assertOk()->assertSee('Ikeja, Lagos, Nigeria');
+});
+
+test('the product page does not show a location line when the vendor has none set', function () {
+    $vendor = Vendor::factory()->create();
+    Store::factory()->for($vendor)->create(['city_id' => null, 'state_id' => null, 'country_id' => null]);
+    $product = Product::factory()->create(['vendor_id' => $vendor->id]);
+
+    $this->get(route('products.show', $product))->assertOk()->assertDontSee('data-testid="vendor-location"', false);
 });

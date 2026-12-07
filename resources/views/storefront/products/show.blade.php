@@ -109,6 +109,13 @@
                 <p class="mt-4 text-sm text-gray-600">
                     Sold by
                     <a href="{{ route('stores.show', $product->vendor->store->slug) }}" class="font-medium text-brand-orange hover:underline">{{ $product->vendor->store->name }}</a>
+                    @if ($product->vendor->store->locationLabel())
+                        <span class="text-gray-400">&middot;</span>
+                        <span data-testid="vendor-location">
+                            <i class="fa-solid fa-location-dot text-gray-400" aria-hidden="true"></i>
+                            {{ $product->vendor->store->locationLabel() }}
+                        </span>
+                    @endif
                 </p>
 
                 <div class="mt-3 flex flex-wrap items-center gap-2">
