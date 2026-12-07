@@ -72,6 +72,9 @@ class ProductDetailResource extends JsonResource
                 'store_name' => $this->vendor->store->name,
                 'store_slug' => $this->vendor->store->slug,
                 'phone' => $this->vendor->store->phone,
+                'city' => $this->vendor->store->city?->name,
+                'state' => $this->vendor->store->state?->name,
+                'country' => $this->vendor->store->country?->name,
             ] : null,
         ];
     }

@@ -382,6 +382,14 @@ export default function ProductDetailScreen({ route, navigation }: any) {
                 <Text style={styles.vendorText}>Sold by {product.vendor.store_name}</Text>
                 <IonIcon name="chevron-forward" size={14} color={COLORS.textMuted} />
               </TouchableOpacity>
+              {[product.vendor.city, product.vendor.state, product.vendor.country].filter(Boolean).length > 0 && (
+                <View style={styles.vendorLocationRow}>
+                  <IonIcon name="location-outline" size={13} color={COLORS.textMuted} />
+                  <Text style={styles.vendorLocationText}>
+                    {[product.vendor.city, product.vendor.state, product.vendor.country].filter(Boolean).join(', ')}
+                  </Text>
+                </View>
+              )}
               <View style={styles.vendorContactRow}>
                 <TouchableOpacity style={[styles.chatVendorBtn, { flex: 1 }]} onPress={handleChatWithVendor}>
                   <IonIcon name="chatbubble-ellipses-outline" size={16} color={COLORS.primary} />
@@ -576,6 +584,8 @@ const styles = StyleSheet.create({
 
   vendorRow: { flexDirection: 'row', alignItems: 'center', marginTop: 18, gap: 6 },
   vendorText: { fontSize: 13, color: COLORS.textSecondary },
+  vendorLocationRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4, marginLeft: 22 },
+  vendorLocationText: { fontSize: 11, color: COLORS.textMuted },
   chatVendorBtn: {
     flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 10,
     borderWidth: 1, borderColor: COLORS.border, borderRadius: SIZES.borderRadiusSm, paddingHorizontal: 12, paddingVertical: 7,

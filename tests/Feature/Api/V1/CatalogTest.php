@@ -6,6 +6,7 @@ use App\Models\AttributeValue;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\City;
+use App\Models\Country;
 use App\Models\Currency;
 use App\Models\HeroSlide;
 use App\Models\Language;
@@ -13,6 +14,7 @@ use App\Models\Product;
 use App\Models\ProductSpotlight;
 use App\Models\ProductTranslation;
 use App\Models\ProductVariation;
+use App\Models\State;
 use App\Models\Store;
 use App\Models\Vendor;
 use Illuminate\Http\UploadedFile;
@@ -165,6 +167,26 @@ test('product detail returns the translated name when a translation exists for t
     $this->getJson("/api/v1/products/{$product->slug}")
         ->assertOk()
         ->assertJsonPath('data.name', 'Nom Français');
+});
+
+/**
+ * Previously missing from this endpoint (the mobile app's product detail
+ * screen never had anywhere to show it) — see also the equivalent
+ * Store::locationLabel() fix on the storefront web product page.
+ */
+test('product detail includes the vendors city, state and country', function () {
+    $country = Country::factory()->create(['name' => 'Nigeria']);
+    $state = State::factory()->create(['name' => 'Lagos', 'country_id' => $country->id]);
+    $city = City::factory()->create(['name' => 'Ikeja', 'state_id' => $state->id]);
+    $vendor = Vendor::factory()->create();
+    Store::factory()->create(['vendor_id' => $vendor->id, 'city_id' => $city->id, 'state_id' => $state->id, 'country_id' => $country->id]);
+    $product = Product::factory()->create(['vendor_id' => $vendor->id]);
+
+    $this->getJson("/api/v1/products/{$product->slug}")
+        ->assertOk()
+        ->assertJsonPath('data.vendor.city', 'Ikeja')
+        ->assertJsonPath('data.vendor.state', 'Lagos')
+        ->assertJsonPath('data.vendor.country', 'Nigeria');
 });
 
 test('a draft product 404s from the product detail endpoint', function () {

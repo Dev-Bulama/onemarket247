@@ -51,6 +51,8 @@ export interface VendorSummary {
   store_name: string;
   store_slug: string;
   city?: string | null;
+  state?: string | null;
+  country?: string | null;
   phone?: string | null;
 }
 

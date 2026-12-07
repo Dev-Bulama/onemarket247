@@ -54,7 +54,9 @@ class ProductController extends Controller
         $product->load([
             'brand',
             'categories',
-            'vendor.store',
+            'vendor.store.city',
+            'vendor.store.state',
+            'vendor.store.country',
             'variations' => fn ($query) => $query->where('is_active', true),
             'variations.attributeValues.attribute',
             'approvedReviews',
