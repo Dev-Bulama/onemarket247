@@ -73,6 +73,39 @@ test('a deactivated vendor sees a status-specific message', function () {
     $response->assertSessionHasErrors(['email' => 'Your vendor account has been deactivated. Contact support to reactivate it.']);
 });
 
+/**
+ * Regression coverage for a real bug: User::vendor() has no withTrashed(),
+ * so a soft-deleted vendor (the admin's plain "Delete", as opposed to
+ * "Force Delete") resolved to null and fell through to the generic
+ * fallback message — which, before this fix, was worded identically to
+ * VendorStatus::Approved's message, making "this vendor is actually
+ * suspended/deleted" indistinguishable from "this account is somehow
+ * Approved yet blocked" purely from what the user saw on the login form.
+ */
+test('a soft-deleted vendor still sees its real status-specific message, not the generic fallback', function () {
+    $vendor = Vendor::factory()->create(['status' => VendorStatus::Suspended]);
+    $vendor->user->update(['password' => bcrypt('VendorPass123!')]);
+    $vendor->delete();
+
+    $response = $this->post('/vendor/login', [
+        'email' => $vendor->user->email,
+        'password' => 'VendorPass123!',
+    ]);
+
+    $response->assertSessionHasErrors(['email' => 'Your vendor account has been suspended. Contact support for assistance.']);
+});
+
+test('a vendor-owner account with no vendor record at all sees a distinct "no vendor account" message', function () {
+    $user = User::factory()->create(['user_type' => UserType::VendorOwner, 'password' => bcrypt('VendorPass123!')]);
+
+    $response = $this->post('/vendor/login', [
+        'email' => $user->email,
+        'password' => 'VendorPass123!',
+    ]);
+
+    $response->assertSessionHasErrors(['email' => 'We could not find a vendor account linked to this login. Contact support for assistance.']);
+});
+
 test('a suspended store staff member sees a staff-specific message even if the vendor itself is approved', function () {
     $vendor = Vendor::factory()->create();
     $store = Store::factory()->for($vendor)->create();

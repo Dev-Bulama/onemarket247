@@ -223,14 +223,26 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
      */
     public function vendorLoginDeniedMessage(): string
     {
-        $fallback = 'Your store account cannot access the dashboard right now. Contact support for assistance.';
+        // Deliberately distinct from every VendorStatus::loginDeniedMessage()
+        // string: this is the "there is no vendor record at all" case (the
+        // owning Vendor row was permanently removed, e.g. by a direct
+        // database delete that bypassed Vendor::forceDeleting()'s cascade),
+        // not a known status denying access. Previously this used the exact
+        // same wording as VendorStatus::Approved's message, so the two were
+        // indistinguishable from the UI — see also the plain $this->vendor
+        // relation below, which must check trashed rows too, or a merely
+        // *suspended* (soft-deleted) vendor would wrongly land here instead
+        // of showing its real, specific status message.
+        $fallback = 'We could not find a vendor account linked to this login. Contact support for assistance.';
 
         if ($this->user_type === UserType::VendorOwner) {
-            return $this->vendor?->status->loginDeniedMessage() ?? $fallback;
+            $vendor = $this->vendor ?? Vendor::withTrashed()->where('user_id', $this->id)->first();
+
+            return $vendor?->status->loginDeniedMessage() ?? $fallback;
         }
 
         $staff = $this->storeStaff()
-            ->with(['store' => fn ($query) => $query->withoutGlobalScopes()->with('vendor')])
+            ->with(['store' => fn ($query) => $query->withoutGlobalScopes()->with(['vendor' => fn ($query) => $query->withTrashed()])])
             ->first();
 
         if ($staff?->status === StoreStaffStatus::Suspended) {

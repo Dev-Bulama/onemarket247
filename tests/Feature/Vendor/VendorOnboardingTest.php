@@ -11,6 +11,7 @@ use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\SettingsSeeder;
 use Database\Seeders\VendorSubscriptionPlanSeeder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 
@@ -154,6 +155,75 @@ test('an email from an approved application whose vendor account was permanently
     $response = submitVendorApplication(['email' => 'reapply@example.com']);
 
     $response->assertRedirect(route('vendor.register.submitted'));
+});
+
+/**
+ * Regression coverage for a real production report: a vendor was deleted
+ * directly via phpMyAdmin — a raw database delete, which (unlike the admin
+ * dashboard's "Force Delete" action) never runs Vendor::forceDeleting()'s
+ * cascade, since that cascade is App-level PHP code hooked onto Eloquent's
+ * delete event, not a database trigger; a query-builder/raw SQL delete skips
+ * Eloquent entirely. That leaves a ghost users row behind — the vendor
+ * profile is gone, but the login account (and therefore its email) isn't —
+ * which permanently blocks the same email from registering again, exactly
+ * matching "I deleted it in phpMyAdmin but it still says the email is
+ * taken." See App\Console\Commands\RepairOrphanedVendorAccounts.
+ */
+test('an email left behind by a raw database delete still blocks re-registration', function () {
+    $vendor = Vendor::factory()->create(['user_id' => User::factory()->vendorOwner()->create(['email' => 'rawdelete@example.com'])->id]);
+
+    DB::table('vendors')->where('id', $vendor->id)->delete();
+
+    expect(User::where('email', 'rawdelete@example.com')->exists())->toBeTrue();
+
+    $response = submitVendorApplication(['email' => 'rawdelete@example.com']);
+
+    $response->assertSessionHasErrors('email');
+});
+
+test('vendors:repair-orphaned-accounts frees up an email left behind by a raw database delete', function () {
+    $vendor = Vendor::factory()->create(['user_id' => User::factory()->vendorOwner()->create(['email' => 'rawdelete2@example.com'])->id]);
+
+    DB::table('vendors')->where('id', $vendor->id)->delete();
+
+    // A dry run (the default) must report the problem without touching anything.
+    $this->artisan('vendors:repair-orphaned-accounts', ['--email' => 'rawdelete2@example.com'])
+        ->assertSuccessful();
+
+    expect(User::where('email', 'rawdelete2@example.com')->exists())->toBeTrue();
+
+    $this->artisan('vendors:repair-orphaned-accounts', ['--email' => 'rawdelete2@example.com', '--force' => true])
+        ->assertSuccessful();
+
+    expect(User::where('email', 'rawdelete2@example.com')->exists())->toBeFalse();
+
+    submitVendorApplication(['email' => 'rawdelete2@example.com'])
+        ->assertRedirect(route('vendor.register.submitted'));
+});
+
+/**
+ * A second, independent way the same bug can appear: the vendor row is
+ * genuinely gone, but vendor_applications.vendor_id (normally kept in sync
+ * by a nullOnDelete foreign key) still points at it. This can only happen
+ * when a delete bypasses foreign key enforcement entirely — e.g. phpMyAdmin's
+ * "disable foreign key checks" option, commonly used to push a delete past
+ * an FK error — so it isn't reproducible under this suite's own
+ * (correctly-enforced) sqlite connection; vendors:repair-orphaned-accounts'
+ * staleApplications branch exists for this as defense-in-depth and is
+ * exercised directly here instead of via a real constraint-violating write.
+ */
+test("vendors:repair-orphaned-accounts' stale-application check correctly ignores a vendor_id that still points at a trashed-but-real vendor", function () {
+    $vendor = Vendor::factory()->create();
+    $application = VendorApplication::factory()->approved()->create(['email' => 'stillhasvendor@example.com', 'vendor_id' => $vendor->id]);
+    $vendor->delete(); // a plain soft delete — the Vendor row still exists
+
+    $this->artisan('vendors:repair-orphaned-accounts', ['--email' => 'stillhasvendor@example.com', '--force' => true])
+        ->assertSuccessful();
+
+    // Must NOT be cleared: the vendor is merely suspended/trashed, not gone —
+    // clearing vendor_id here would wrongly let a suspended vendor's email
+    // free up for re-registration while their account still exists.
+    expect($application->refresh()->vendor_id)->toBe($vendor->id);
 });
 
 test('required documents must be uploaded', function () {

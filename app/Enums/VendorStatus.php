@@ -62,7 +62,12 @@ enum VendorStatus: string implements HasColor, HasLabel
             self::Suspended => 'Your vendor account has been suspended. Contact support for assistance.',
             self::Deactivated => 'Your vendor account has been deactivated. Contact support to reactivate it.',
             self::Banned => 'Your vendor account has been banned from the platform.',
-            self::Approved => 'Your store account cannot access the dashboard right now. Contact support for assistance.',
+            // Approved implies allowsDashboardAccess() === true, so this
+            // branch should be unreachable in correct operation — it only
+            // ever surfaces if something else (not this enum) wrongly denied
+            // access. Worded distinctly from User::vendorLoginDeniedMessage()'s
+            // "no vendor account" fallback so the two are never confused.
+            self::Approved => 'Your vendor account is approved, but access was unexpectedly denied. This is a system error — contact support with your account email so we can investigate.',
         };
     }
 }
