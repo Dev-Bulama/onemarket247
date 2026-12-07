@@ -2,10 +2,16 @@
 
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\Invoice;
+use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemCommission;
 use App\Models\OrderItemTaxSnapshot;
+use App\Models\PackingSlip;
+use App\Models\Payment;
 use App\Models\Product;
+use App\Models\Shipment;
+use App\Models\VendorOrder;
 use Database\Seeders\DemoCatalogSeeder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Queue;
@@ -78,4 +84,33 @@ test('demo-catalog:reset clears a demo order item even when it has a commission 
         ->and(OrderItem::whereKey($item->id)->exists())->toBeFalse()
         ->and(OrderItemCommission::where('order_item_id', $item->id)->exists())->toBeFalse()
         ->and(OrderItemTaxSnapshot::where('order_item_id', $item->id)->exists())->toBeFalse();
+});
+
+/**
+ * A fuller reproduction of the same class of bug: once a demo order actually
+ * reaches fulfilment it also has a packing slip and a shipment
+ * (restrictOnDelete on vendor_order_id), and the order itself has an invoice
+ * and a payment (restrictOnDelete on order_id) — every one of these blocked
+ * demo-catalog:reset in production, one FK error at a time, because the
+ * vendor order / order were deleted before their own children.
+ */
+test('demo-catalog:reset clears a fully fulfilled demo order (packing slip, shipment, invoice, payment)', function () {
+    Artisan::call('db:seed', ['--class' => DemoCatalogSeeder::class]);
+    $product = Product::where('sku', 'like', 'DEMO-%')->first();
+
+    $item = OrderItem::factory()->create(['product_id' => $product->id]);
+    $vendorOrder = $item->vendorOrder;
+    $order = $vendorOrder->order;
+
+    PackingSlip::factory()->create(['vendor_order_id' => $vendorOrder->id]);
+    Shipment::factory()->create(['vendor_order_id' => $vendorOrder->id]);
+    Invoice::factory()->create(['order_id' => $order->id]);
+    Payment::factory()->create(['order_id' => $order->id]);
+
+    Artisan::call('demo-catalog:reset', ['--force' => true]);
+
+    expect(Product::where('sku', 'like', 'DEMO-%')->count())->toBe(0)
+        ->and(OrderItem::whereKey($item->id)->exists())->toBeFalse()
+        ->and(VendorOrder::withoutGlobalScopes()->whereKey($vendorOrder->id)->exists())->toBeFalse()
+        ->and(Order::whereKey($order->id)->exists())->toBeFalse();
 });

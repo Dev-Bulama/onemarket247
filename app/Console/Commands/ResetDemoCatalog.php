@@ -42,10 +42,21 @@ class ResetDemoCatalog extends Command
                     $item->taxSnapshot()->delete();
                     $item->delete();
 
-                    if ($vendorOrder) {
+                    // Only tear down the vendor order (and its parent order) once
+                    // none of its other order items are still standing — e.g. a
+                    // demo order that also contains a non-demo item must survive.
+                    if ($vendorOrder && $vendorOrder->orderItems()->doesntExist()) {
                         $order = $vendorOrder->order;
+
+                        $vendorOrder->shipments()->delete();
+                        $vendorOrder->packingSlip()->delete();
                         $vendorOrder->delete();
-                        $order?->delete();
+
+                        if ($order && $order->vendorOrders()->doesntExist()) {
+                            $order->payments()->delete();
+                            $order->invoice()->delete();
+                            $order->delete();
+                        }
                     }
                 }
 
