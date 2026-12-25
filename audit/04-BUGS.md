@@ -10,8 +10,8 @@ Severity: Critical / High / Medium / Low. Status: FAIL (found) / FIXED (repaired
 - **Expected**: Clean pass
 - **Actual**: `fully_qualified_strict_types`, `no_unused_imports`, `ordered_imports` fixers needed
 - **Evidence**: Phase 1 health-check fork output (`01-STACK.md` Health section)
-- **Root cause**: not yet investigated — scheduled for Phase 4 cosmetic pass
-- **Fix / commit / retest**: pending
+- **Root cause**: a leftover unused `Payment` import, a fully-qualified class name instead of a `use` import, and import ordering.
+- **Status**: FIXED (`vendor/bin/pint tests/Feature/Api/V1/CheckoutOrdersPaymentsTest.php`). `vendor/bin/pint --test` now passes clean across the whole repo; the test itself still passes (7/7).
 
 ## BUG-002
 - **Title**: Admin panel has no 2FA challenge step (vendor panel has one)
