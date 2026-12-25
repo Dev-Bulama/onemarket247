@@ -13,8 +13,37 @@ Severity: Critical / High / Medium / Low. Status: FAIL (found) / FIXED (repaired
 - **Root cause**: not yet investigated — scheduled for Phase 4 cosmetic pass
 - **Fix / commit / retest**: pending
 
+## BUG-002
+- **Title**: Admin panel has no 2FA challenge step (vendor panel has one)
+- **Severity**: Medium (confirmed gap, user decision: build it)
+- **Role/page**: Admin login (`/admin/login`)
+- **User's decision (2026-12-25)**: Add admin 2FA, matching the vendor panel's TOTP flow. **Off by default** per admin — each admin opts in themselves, not forced. Add a dashboard reminder/nudge for an admin who hasn't set it up yet.
+- **Acceptance criteria**:
+  1. An admin account with 2FA disabled logs in exactly as today (no behavior change, no challenge step).
+  2. An admin can enable 2FA for their own account (reuse the existing TOTP infrastructure shared with the vendor panel — `TwoFactorAuthenticationService`, `two_factor_credentials` table — rather than building a second one).
+  3. Once enabled, the admin login path stashes pending auth and redirects to a TOTP challenge, mirroring `App\Http\Controllers\Vendor\AuthenticatedSessionController`'s pattern, before a real session is granted.
+  4. An admin dashboard reminder/banner appears for any admin whose 2FA is not yet enabled, prompting setup, dismissable or at least not blocking normal use.
+- **Scheduled for**: Phase 4 (Authentication and permissions step), after Phase 2/3 establish the running baseline — not implemented yet.
+- **Status**: Confirmed, queued.
+
+## BUG-003
+- **Title**: Storefront runs on the Tailwind CDN script in production, not the project's own Vite build
+- **Severity**: High
+- **Role/page**: Every storefront page (`layouts/app.blade.php`, `layouts/storefront.blade.php`, `layouts/guest.blade.php`, `agent/onboarding/register.blade.php`, `vendor/onboarding/register.blade.php`)
+- **Steps to reproduce**: `curl http://127.0.0.1:8000/` (or any storefront page) and inspect `<head>` — found `<script src="https://cdn.tailwindcss.com"></script>` with an inline `tailwind.config = {...}` object defining the brand palette, duplicated identically across all 5 layout files, plus separate `<link>` tags to `fonts.googleapis.com` and `cdnjs.cloudflare.com` (Font Awesome). Meanwhile `vite.config.js` + `resources/css/app.css` (Tailwind 4 via `@import 'tailwindcss'`) is a fully-working, separately-configured pipeline (`npm run build` succeeds, producing `public/build/assets/app-*.css`) that **no Blade view actually references** — no `@vite(...)` directive found anywhere in `resources/views/`. `resources/css/app.css` is still the untouched Laravel starter-kit stub (default `Instrument Sans` font, no brand colors) — confirming the custom design was built entirely around the CDN/inline-config approach and the Vite pipeline was never adopted.
+- **Expected**: Storefront CSS/fonts/icons are compiled and served as versioned static assets via the app's own Vite build (already present and working), not fetched from 3 external CDNs with in-browser JIT compilation on every request.
+- **Actual**: Tailwind's own docs explicitly say the `cdn.tailwindcss.com` script "should not be used in production" (no purging, ships the full JIT compiler to the browser, console warning visible in any user's devtools). Every storefront page load depends on `cdn.tailwindcss.com`, `fonts.googleapis.com`, and `cdnjs.cloudflare.com` being reachable and fast; an outage or slowdown on any of the three visibly breaks or delays every page. The brand color/font config is hand-duplicated in 5 separate files — a change to one is easy to miss in the other four.
+- **Root cause**: the Vite+Tailwind4 scaffold was set up (likely from the Laravel starter kit) but the storefront's actual visual design was built directly with the CDN script and never migrated over.
+- **Recommended fix (Phase 4, boot/build priority)**: move the inline `tailwind.config` brand palette into `resources/css/app.css`'s `@theme` block (Tailwind 4 syntax), replace the 5 duplicated CDN `<script>`/`<link>` blocks with a single `@vite(['resources/css/app.css', 'resources/js/app.js'])` call, confirm pixel-identical output via before/after screenshots. Not attempted yet — deliberately left as-is for Phase 3 baseline screenshots, so Phase 5's after-screenshots have something real to diff against.
+- **Status**: FAIL (confirmed), fix scheduled for Phase 4.
+
+## BUG-004
+- **Title**: `vite.config.js`'s `bunny()` font self-hosting plugin fails the production build in this sandbox
+- **Severity**: Low (environment-only — see note)
+- **Steps to reproduce**: `npm run build` → fails with `fetch failed` / `getaddrinfo ENOTFOUND fonts.bunny.net`, confirmed via the agent-proxy's own diagnostic line to be an explicit policy block (`fonts.bunny.net:443 — connect_rejected, HTTP 403`), not a real bug.
+- **Status**: Worked around **locally only, not committed** — `fonts: [bunny(...)]` temporarily commented out in `vite.config.js` with a clear inline note, so `npm run build` succeeds for this engagement's local testing. **Must be reverted before this file is ever committed** (tracked here so it isn't forgotten). Given BUG-003 above, this plugin is not even reachable from the real storefront today, so this is moot until BUG-003 is fixed in Phase 4 — at that point, confirm whether `fonts.bunny.net` is reachable in the real deployment target before relying on it there.
+
 ## Candidates noted in Phase 1, not yet confirmed as bugs (will become BUG-### once reproduced in Phase 3)
-- Admin panel has no confirmed 2FA challenge step in its login path (vendor panel has one) — pending user clarification on whether this is intentional.
 - ~27 of 47 admin Filament resources have no confirmed permission check beyond panel-guard membership — needs a per-resource, per-Staff-role-preset test pass in Phase 3 before any can be logged as a real bug.
 - Social login's email lookup isn't scoped to `user_type=customer` — pending user decision on whether this is acceptable.
 - `composer audit`: 145 advisories (1 critical, transitive `phpseclib`) — recommend a plain `composer update` within existing constraints early in Phase 4, to be verified it doesn't break anything, not logged as an individual bug per advisory.
