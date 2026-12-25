@@ -8,8 +8,13 @@ use App\Enums\ProductStatus;
 use App\Enums\ShipmentStatus;
 use App\Enums\VendorOrderStatus;
 use App\Enums\VendorStatus;
+use App\Models\Address;
 use App\Models\BlogPost;
+use App\Models\ChatMessage;
 use App\Models\Collection;
+use App\Models\Conversation;
+use App\Models\Country;
+use App\Models\Currency;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
@@ -40,8 +45,34 @@ class AuditSeeder extends Seeder
         $this->accounts();
         $this->products();
         $this->orders();
+        $this->customerExtras();
 
         $this->command?->info('Audit test data seeded. See audit/PROGRESS.md for the account list.');
+    }
+
+    private function customerExtras(): void
+    {
+        $customer = User::where('email', 'audit.customer@onemarket247.test')->first();
+
+        Address::factory()->create([
+            'addressable_type' => User::class,
+            'addressable_id' => $customer->id,
+            'country_id' => Country::where('iso2', 'NG')->value('id'),
+            'label' => 'Home',
+            'is_default_shipping' => true,
+            'is_default_billing' => true,
+        ]);
+
+        $conversation = Conversation::factory()->create([
+            'vendor_id' => $this->approvedVendor->id,
+            'user_id' => $customer->id,
+            'subject' => 'Question about Audit In Stock Product',
+        ]);
+        ChatMessage::factory()->create([
+            'conversation_id' => $conversation->id,
+            'sender_id' => $customer->id,
+            'body' => 'Hi, does this ship internationally?',
+        ]);
     }
 
     private function accounts(): void
@@ -173,12 +204,16 @@ class AuditSeeder extends Seeder
     private function orders(): void
     {
         $customer = User::where('email', 'audit.customer@onemarket247.test')->first();
+        $nigeriaId = Country::where('iso2', 'NG')->value('id');
+        $ngnId = Currency::where('code', 'NGN')->value('id');
 
         foreach (OrderStatus::cases() as $status) {
             $order = Order::factory()->create([
                 'customer_id' => $customer->id,
                 'status' => $status,
                 'order_number' => 'AUDIT-'.strtoupper($status->value),
+                'shipping_country_id' => $nigeriaId,
+                'currency_id' => $ngnId,
             ]);
 
             $vendorOrder = VendorOrder::factory()->create([
