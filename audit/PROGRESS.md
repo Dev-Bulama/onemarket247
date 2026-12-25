@@ -1,6 +1,11 @@
 # Progress
 
-**Current phase**: Phase 2 complete. Starting Phase 3 (baseline testing).
+**Current phase**: Phase 3 baseline testing substantially done (core flows covered, see `03-TEST-MATRIX.md`). Phase 4 (fixing) under way, working in severity/area priority order.
+
+## Phase 4 progress (fixing)
+- **BUG-002** (admin 2FA, Medium): FIXED, commit `5780491`. Off by default, admin login now goes through a custom `/admin/login` controller mirroring the vendor panel's existing pattern, reusing the shared TOTP challenge/service. New Filament page under Settings to enable/disable, dashboard reminder widget for anyone without it.
+- **BUG-007** (new-vendor earnings-page crash, High): FIXED, commit `b31c32b`. Found via the full vendor-onboarding E2E test — a brand-new vendor's first visit to `/vendor/earnings` (web) or `GET /api/v1/vendor/earnings` (mobile) 500'd because `VendorWallet::firstOrCreate()` doesn't re-fetch a freshly-inserted row, leaving balance columns unset in memory even though the DB row itself was correct.
+- Still to fix: **BUG-006** (N+1 on storefront listings, Medium — products priority) and **BUG-001** (Pint style in a test file, Low — cosmetic, last).
 
 **Branch**: `audit/full-repair`.
 
