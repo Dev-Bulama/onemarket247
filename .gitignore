@@ -33,3 +33,4 @@ Thumbs.db
 /test-results
 /audit/e2e-report
 /audit/screenshots
+/audit/e2e/.auth

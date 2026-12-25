@@ -1,5 +1,4 @@
-import { test, expect } from '@playwright/test';
-import { captureConsoleAndNetwork, screenshotAndLog } from './helpers.js';
+import { test, expect, captureConsoleAndNetwork, screenshotAndLog } from './helpers.js';
 
 test('storefront home loads', async ({ page }, testInfo) => {
     const capture = captureConsoleAndNetwork(page);

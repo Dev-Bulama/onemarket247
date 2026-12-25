@@ -8,6 +8,8 @@ use App\Enums\ProductStatus;
 use App\Enums\ShipmentStatus;
 use App\Enums\VendorOrderStatus;
 use App\Enums\VendorStatus;
+use App\Models\BlogPost;
+use App\Models\Collection;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
@@ -112,6 +114,7 @@ class AuditSeeder extends Seeder
         $this->zeroStockProduct = Product::factory()->create([
             'vendor_id' => $this->approvedVendor->id,
             'name' => 'Audit Zero Stock Product',
+            'slug' => 'audit-zero-stock-product',
             'status' => ProductStatus::Published,
             'manage_stock' => true,
         ]);
@@ -120,6 +123,7 @@ class AuditSeeder extends Seeder
         $this->lowStockProduct = Product::factory()->create([
             'vendor_id' => $this->approvedVendor->id,
             'name' => 'Audit Low Stock Product',
+            'slug' => 'audit-low-stock-product',
             'status' => ProductStatus::Published,
             'manage_stock' => true,
         ]);
@@ -128,6 +132,7 @@ class AuditSeeder extends Seeder
         $this->variableProduct = Product::factory()->variable()->create([
             'vendor_id' => $this->approvedVendor->id,
             'name' => 'Audit Variable Product (Size/Color)',
+            'slug' => 'audit-variable-product-sizecolor',
             'status' => ProductStatus::Published,
         ]);
         $variation = ProductVariation::factory()->create(['product_id' => $this->variableProduct->id, 'sku' => 'AUDIT-VAR-1']);
@@ -136,18 +141,25 @@ class AuditSeeder extends Seeder
         $this->inStockProduct = Product::factory()->create([
             'vendor_id' => $this->approvedVendor->id,
             'name' => 'Audit In Stock Product',
+            'slug' => 'audit-in-stock-product',
             'status' => ProductStatus::Published,
             'manage_stock' => true,
         ]);
         WarehouseStock::factory()->create(['product_id' => $this->inStockProduct->id, 'warehouse_id' => $warehouse->id, 'on_hand' => 100]);
 
-        Product::factory()->draft()->create(['vendor_id' => $this->approvedVendor->id, 'name' => 'Audit Draft Product']);
-        Product::factory()->pendingApproval()->create(['vendor_id' => $this->approvedVendor->id, 'name' => 'Audit Pending-Approval Product']);
+        Product::factory()->draft()->create(['vendor_id' => $this->approvedVendor->id, 'name' => 'Audit Draft Product', 'slug' => 'audit-draft-product']);
+        Product::factory()->pendingApproval()->create(['vendor_id' => $this->approvedVendor->id, 'name' => 'Audit Pending-Approval Product', 'slug' => 'audit-pending-approval-product']);
         Product::factory()->create([
             'vendor_id' => $this->approvedVendor->id,
             'name' => 'Audit Rejected Product',
+            'slug' => 'audit-rejected-product',
             'status' => ProductStatus::Rejected,
         ]);
+
+        $collection = Collection::factory()->create(['name' => 'Audit Collection', 'slug' => 'audit-collection']);
+        $collection->products()->attach([$this->inStockProduct->id, $this->lowStockProduct->id]);
+
+        BlogPost::factory()->create(['title' => 'Audit Blog Post', 'slug' => 'audit-blog-post']);
     }
 
     private Product $zeroStockProduct;

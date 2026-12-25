@@ -18,12 +18,21 @@ export default defineConfig({
     },
     projects: [
         {
-            name: 'desktop',
+            name: 'setup',
+            testMatch: /.*\.setup\.js/,
             use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
         },
         {
+            name: 'desktop',
+            testIgnore: /.*\.setup\.js/,
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
+            dependencies: ['setup'],
+        },
+        {
             name: 'mobile-web',
+            testIgnore: /.*\.setup\.js/,
             use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 },
+            dependencies: ['setup'],
         },
     ],
 });
