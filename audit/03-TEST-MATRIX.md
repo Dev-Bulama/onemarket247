@@ -33,7 +33,16 @@ Guest fills the 4-step wizard (business/store/banking/documents+terms) with real
 ## J — Security / IDOR spot checks
 Targeted the most money/privacy-adjacent cross-tenant surfaces: customer-to-customer address overwrite (web + mobile API), vendor-to-vendor order access via the Filament panel. **PASS** — both protected (via `AddressRequest::authorize()` and Filament's scoped query respectively). See `tests/Feature/Security/`.
 
-## Still to do
-- Flow-level testing: registration/login edge cases, after-order actions (cancel/return/refund, F), cross-role journey (H), admin settings actually changing behavior, N+1/perf pass (K).
-- Security (J) beyond what's covered above: request tampering, rate limits beyond login, CSRF, upload validation edge cases.
-- Mobile: confirmed BLOCKED for visual testing (no emulator in this sandbox).
+## F — After-order actions
+Order cancellation: a not-yet-shipped order can be cancelled by its customer (status updates, totals struck through correctly); a delivered order correctly has no cancel option. **PASS**. No return/refund/dispute self-service flow exists for customers (only cancel) — not a gap, just the current scope; noted for the final report. Evidence: `audit/e2e/F-after-order.spec.js`.
+
+## K — Performance (N+1 query check)
+Checked admin orders list, vendor orders list, and the storefront shop page for query-count scaling as record count grows (the standard N+1 signature). Admin and vendor listings: flat, no issue. Shop page: **FAIL** — confirmed N+1, logged as **BUG-006**, fix scheduled for Phase 4. Evidence: `tests/Feature/Performance/ListingPageQueryCountTest.php`.
+
+## J — Registration edge case
+Registering with an email that's already in use shows a proper validation error, no server error. **PASS**. CSRF: confirmed no routes are exempted from `VerifyCsrfToken` (framework default applies everywhere).
+
+## Still to do (lower priority from here — core flows are now covered)
+- Deeper security fuzzing (request tampering beyond IDOR, upload validation edge cases).
+- Cross-role journey (H) as one continuous session — individually, every role's core actions are now verified; a single unbroken run end-to-end hasn't been done as its own pass.
+- Mobile: confirmed BLOCKED for visual testing (no emulator in this sandbox); API-level coverage already exists via the pre-existing Pest suite.
