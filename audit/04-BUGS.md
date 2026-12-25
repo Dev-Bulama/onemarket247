@@ -23,8 +23,7 @@ Severity: Critical / High / Medium / Low. Status: FAIL (found) / FIXED (repaired
   2. An admin can enable 2FA for their own account (reuse the existing TOTP infrastructure shared with the vendor panel — `TwoFactorAuthenticationService`, `two_factor_credentials` table — rather than building a second one).
   3. Once enabled, the admin login path stashes pending auth and redirects to a TOTP challenge, mirroring `App\Http\Controllers\Vendor\AuthenticatedSessionController`'s pattern, before a real session is granted.
   4. An admin dashboard reminder/banner appears for any admin whose 2FA is not yet enabled, prompting setup, dismissable or at least not blocking normal use.
-- **Scheduled for**: Phase 4 (Authentication and permissions step), after Phase 2/3 establish the running baseline — not implemented yet.
-- **Status**: Confirmed, queued.
+- **Status**: FIXED, commit `5780491`. All 4 acceptance criteria verified via `tests/Feature/Filament/AdminTwoFactorAuthenticationTest.php` (5/5 passing) plus a real browser screenshot of both the dashboard reminder and the setup page.
 
 ## BUG-003
 - **Title**: Storefront runs on the Tailwind CDN script in production, not the project's own Vite build
@@ -34,8 +33,8 @@ Severity: Critical / High / Medium / Low. Status: FAIL (found) / FIXED (repaired
 - **Expected**: Storefront CSS/fonts/icons are compiled and served as versioned static assets via the app's own Vite build (already present and working), not fetched from 3 external CDNs with in-browser JIT compilation on every request.
 - **Actual**: Tailwind's own docs explicitly say the `cdn.tailwindcss.com` script "should not be used in production" (no purging, ships the full JIT compiler to the browser, console warning visible in any user's devtools). Every storefront page load depends on `cdn.tailwindcss.com`, `fonts.googleapis.com`, and `cdnjs.cloudflare.com` being reachable and fast; an outage or slowdown on any of the three visibly breaks or delays every page. The brand color/font config is hand-duplicated in 5 separate files — a change to one is easy to miss in the other four.
 - **Root cause**: the Vite+Tailwind4 scaffold was set up (likely from the Laravel starter kit) but the storefront's actual visual design was built directly with the CDN script and never migrated over.
-- **Recommended fix (Phase 4, boot/build priority)**: move the inline `tailwind.config` brand palette into `resources/css/app.css`'s `@theme` block (Tailwind 4 syntax), replace the 5 duplicated CDN `<script>`/`<link>` blocks with a single `@vite(['resources/css/app.css', 'resources/js/app.js'])` call, confirm pixel-identical output via before/after screenshots. Not attempted yet — deliberately left as-is for Phase 3 baseline screenshots, so Phase 5's after-screenshots have something real to diff against.
-- **Status**: FAIL (confirmed), fix scheduled for Phase 4.
+- **Fix**: moved the inline `tailwind.config` brand palette into `resources/css/app.css`'s `@theme` block (Tailwind 4 syntax), replaced the 5 duplicated CDN `<script>`/`<link>` blocks with `@vite(['resources/css/app.css', 'resources/js/app.js'])`.
+- **Status**: FIXED, commit `7d84805` (Phase 2, before Phase 3's baseline was captured — see `PROGRESS.md`). Confirmed via `npm run build` producing `public/build/assets/app-*.css` and every storefront page screenshot showing the compiled styles with no CDN requests.
 
 ## BUG-004
 - **Title**: `vite.config.js`'s `bunny()` font self-hosting plugin fails the production build in this sandbox
