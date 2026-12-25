@@ -51,7 +51,7 @@ export function captureConsoleAndNetwork(page) {
 }
 
 export async function screenshotAndLog(page, capture, name) {
-    const dir = 'audit/screenshots/before';
+    const dir = `audit/screenshots/${process.env.AUDIT_SCREENSHOT_PHASE || 'before'}`;
     fs.mkdirSync(dir, { recursive: true });
     await page.screenshot({ path: path.join(dir, `${name}.png`), fullPage: true });
 
