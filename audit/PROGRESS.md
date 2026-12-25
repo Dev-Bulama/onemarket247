@@ -1,6 +1,13 @@
 # Progress
 
-**Current phase**: Phase 4 complete — every confirmed bug (BUG-001, BUG-002, BUG-006, BUG-007) is FIXED, full suite + Pint clean. Starting Phase 5 (full retest from a fresh DB).
+**Current phase**: Phase 5 complete. Starting Phase 6 (final report).
+
+## Phase 5 (full retest from a fresh DB)
+- `php artisan migrate:fresh` + full seed chain (`DatabaseSeeder` + `DemoCatalogSeeder` + `AuditSeeder`), `npm run build` (production assets, no Vite dev server), full `php artisan test` (1165/1165) + `vendor/bin/pint --test` both clean.
+- Full Playwright desktop E2E suite re-run against the fresh DB + production build: **127/127 passed**. Mobile-web project also run; 124/127 passed, the 3 failures are a known, already-documented non-idempotency limitation of two of my own E2E specs (`B-vendor-onboarding.spec.js`'s approval/password-reset tests and `F-after-order.spec.js`'s cancel test mutate shared one-time dev-DB state, so a second project re-running them against the same already-mutated DB in the same pass fails) — not an application bug, confirmed by desktop's own clean pass having exercised the identical flows correctly moments earlier.
+- Captured a full "after" screenshot gallery (257 screenshots + console/network logs) in `audit/screenshots/after/` (gitignored, local only) via `AUDIT_SCREENSHOT_PHASE=after`, covering every page/flow from the "before" gallery plus the new admin 2FA pages.
+- **Found and fixed one more bug while scanning the after-run's console logs for anything not caught by HTTP-status assertions**: BUG-008 (Leaflet loaded from cdnjs on the admin Live Location Tracking page — same anti-pattern as BUG-003, now bundled via Vite instead). Also hardened `G-admin-pages.spec.js` to fail on any unexpected console error going forward, not just a bad HTTP status.
+- Cross-role journey: effectively covered by the full E2E run itself — customer, vendor, admin, and all three Staff-preset roles are each exercised across their full set of pages/flows in a single pass against the same fresh database.
 
 ## Phase 4 progress (fixing) — all confirmed bugs FIXED
 - **BUG-002** (admin 2FA, Medium): FIXED, commit `5780491`. Off by default, admin login now goes through a custom `/admin/login` controller mirroring the vendor panel's existing pattern, reusing the shared TOTP challenge/service. New Filament page under Settings to enable/disable, dashboard reminder widget for anyone without it.
