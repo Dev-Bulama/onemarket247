@@ -1,11 +1,14 @@
 # Progress
 
-**Current phase**: Phase 3 baseline testing substantially done (core flows covered, see `03-TEST-MATRIX.md`). Phase 4 (fixing) under way, working in severity/area priority order.
+**Current phase**: Phase 4 complete — every confirmed bug (BUG-001, BUG-002, BUG-006, BUG-007) is FIXED, full suite + Pint clean. Starting Phase 5 (full retest from a fresh DB).
 
-## Phase 4 progress (fixing)
+## Phase 4 progress (fixing) — all confirmed bugs FIXED
 - **BUG-002** (admin 2FA, Medium): FIXED, commit `5780491`. Off by default, admin login now goes through a custom `/admin/login` controller mirroring the vendor panel's existing pattern, reusing the shared TOTP challenge/service. New Filament page under Settings to enable/disable, dashboard reminder widget for anyone without it.
 - **BUG-007** (new-vendor earnings-page crash, High): FIXED, commit `b31c32b`. Found via the full vendor-onboarding E2E test — a brand-new vendor's first visit to `/vendor/earnings` (web) or `GET /api/v1/vendor/earnings` (mobile) 500'd because `VendorWallet::firstOrCreate()` doesn't re-fetch a freshly-inserted row, leaving balance columns unset in memory even though the DB row itself was correct.
-- Still to fix: **BUG-006** (N+1 on storefront listings, Medium — products priority) and **BUG-001** (Pint style in a test file, Low — cosmetic, last).
+- **BUG-006** (N+1 on storefront listings, Medium): FIXED, commit `babaa59`. Missing eager loads/aggregates in `FiltersProducts`, plus an independent second N+1 source found while verifying (`PriceDisplay::baseCurrency()` re-querying on every `@price()` call) — both fixed. Shop page query count is now flat regardless of catalog size.
+- **BUG-001** (Pint style in a test file, Low): FIXED, commit `4d8fae0`. `vendor/bin/pint --test` passes clean across the whole repo.
+- Also fixed in the course of this work: a test-fragility bug in my own `F-after-order.spec.js` (hardcoded order UUIDs that change on every reseed), commit `3953e7f`.
+- Full `php artisan test` (1165 tests) and `vendor/bin/pint --test` both pass clean as of commit `4d8fae0`. Next: Phase 5 (full retest from a fresh DB + after-screenshots + production build + cross-role journey).
 
 **Branch**: `audit/full-repair`.
 
