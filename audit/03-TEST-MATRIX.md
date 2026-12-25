@@ -21,7 +21,19 @@ All 14 vendor panel pages (dashboard, analytics, conversations, coupons, earning
 ## Mobile app
 No Android/iOS emulator or SDK exists in this sandbox (confirmed in Phase 1). All 51 mobile screens: **BLOCKED** — "no device/emulator available in this environment." Mobile's actual behavior is covered indirectly through the existing Pest API test suite (extensive coverage of `routes/api.php` already existed before this engagement) plus direct HTTP checks against the local server where needed.
 
+## A — Authenticated customer account pages
+All 11 `/account/*` + `/two-factor-authentication` pages, both viewports, with real seeded data (an address, a conversation with a chat message, 16 orders across every status). **PASS** — all reachable, all correctly rendering real data (spot-checked orders list, addresses, conversations screenshots). Evidence: `audit/e2e/B-customer-account.spec.js`.
+
+## E — Cart + checkout (full flow)
+Add to cart → view cart → checkout with a saved address → place order → confirmation page. **PASS**, verified end to end with a real browser session: correct cart contents/totals, correct order creation, correct bank-transfer payment instructions on the confirmation page. Resolved the Phase 1 "Paystack test keys" open question: card payment is deliberately not exposed yet ("Card payments aren't available yet — please pay by bank transfer for now"), so the live path doesn't touch Paystack at all — nothing to mock. Evidence: `audit/e2e/E-cart-checkout.spec.js`.
+
+## B — Vendor onboarding (full loop)
+Guest fills the 4-step wizard (business/store/banking/documents+terms) with real file uploads → submits → admin approves from the Filament panel → emailed password-reset link (read from the log mailer) → vendor sets a password → lands on vendor login with a success message. **PASS**, fully verified end to end including both notification emails (applicant-received, admin-notified) firing correctly and the approval correctly creating Vendor + Store + User records. Evidence: `audit/e2e/B-vendor-onboarding.spec.js`.
+
+## J — Security / IDOR spot checks
+Targeted the most money/privacy-adjacent cross-tenant surfaces: customer-to-customer address overwrite (web + mobile API), vendor-to-vendor order access via the Filament panel. **PASS** — both protected (via `AddressRequest::authorize()` and Filament's scoped query respectively). See `tests/Feature/Security/`.
+
 ## Still to do
-- Authenticated customer account pages (addresses, orders, wishlist, compare, conversations, notifications, security, 2FA setup).
-- Flow-level testing (not just page-reachability): registration, login edge cases, vendor onboarding wizard, cart/checkout (Paystack BLOCKED — no test keys), after-order (cancel/return/refund), cross-role journey, admin settings actually changing behavior, N+1/perf pass.
-- Security (category J) beyond the admin permission boundary: ID-swapping between customers/vendors, request tampering, rate limits, CSRF, upload validation.
+- Flow-level testing: registration/login edge cases, after-order actions (cancel/return/refund, F), cross-role journey (H), admin settings actually changing behavior, N+1/perf pass (K).
+- Security (J) beyond what's covered above: request tampering, rate limits beyond login, CSRF, upload validation edge cases.
+- Mobile: confirmed BLOCKED for visual testing (no emulator in this sandbox).
