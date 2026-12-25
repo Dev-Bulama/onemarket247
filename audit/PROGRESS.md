@@ -46,5 +46,12 @@ One order per `OrderStatus` case (16 total) under `audit.customer@onemarket247.t
 2. Mobile app always hits `PRODUCTION_API_URL` for bootstrap — moot for now since there's no emulator to run it on anyway; mobile is being tested at the API layer only.
 3. ~~Admin 2FA~~ — **answered**: build it, off by default, with a dashboard reminder (BUG-002).
 
+## Phase 3 progress (baseline testing)
+- `php artisan serve` running with `PHP_CLI_SERVER_WORKERS=4` (needed — the single-threaded default couldn't keep up with Livewire's multi-request login flow under test load and caused flaky/slow logins; not an app bug, a local dev-server concurrency setting).
+- Playwright harness is solid: `audit/e2e/auth.setup.js` logs in once per role (customer, vendor, admin, 3 staff presets) and caches `storageState` (skips re-login on rerun — delete `audit/e2e/.auth/` to force fresh logins after reseeding). `helpers.js` aborts requests to hosts this sandbox blocks (cdnjs.cloudflare.com, fonts.bunny.net, picsum.photos, ui-avatars.com) so page loads stay fast.
+- **Done and PASS**: all 29 guest page types ×2 viewports (`A-guest-pages.spec.js`), all 55 admin pages ×2 viewports as Super Admin (`G-admin-pages.spec.js`), all 14 vendor panel pages ×2 viewports (`C-vendor-pages.spec.js`), admin Staff permission boundaries verified both via real browser session and an HTTP feature test (`AdminStaffPermissionBoundaryTest.php`) — see `03-TEST-MATRIX.md` for detail. ~190 page-checks total passing, screenshots+console/network logs captured for all of them.
+- **Not yet done**: authenticated customer account pages, all flow-level testing (registration, vendor onboarding wizard, cart/checkout, after-order, cross-role journey), security category J beyond the admin boundary (ID-swapping, tampering, rate limits, uploads), performance/quality pass K.
+- Mobile: confirmed BLOCKED for visual testing (no emulator), noted in test matrix.
+
 ## Next exact step
-Phase 3: baseline-test everything per `02-INVENTORY.md`'s A–K flow categories, using the accounts/data above, against `http://127.0.0.1:8000`. Start with desktop+mobile-web screenshots of every page, then work through each flow category, filling in `03-TEST-MATRIX.md` and logging new bugs into `04-BUGS.md` as `BUG-005` onward. Priority sub-items: the ~27 unverified admin Filament resource permission checks (test each Staff preset by direct URL), and confirming email-verification-not-required-for-cart/checkout behaves as documented (intentional, not a bug).
+Continue Phase 3: authenticated customer account pages next, then flow-level testing per `02-INVENTORY.md`'s remaining A–K categories, filling in `03-TEST-MATRIX.md` and logging new bugs into `04-BUGS.md` as `BUG-005` onward.
