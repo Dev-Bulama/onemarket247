@@ -12,7 +12,7 @@ import path from 'node:path';
 // concern (BUG-003), not something this harness needs to wait out. cdnjs is
 // still a real page dependency (Font Awesome) and still appears unstyled
 // in these screenshots; see audit/04-BUGS.md.
-const BLOCKED_HOSTS = ['cdnjs.cloudflare.com', 'fonts.bunny.net', 'picsum.photos'];
+const BLOCKED_HOSTS = ['cdnjs.cloudflare.com', 'fonts.bunny.net', 'picsum.photos', 'ui-avatars.com'];
 
 export const test = base.extend({
     page: async ({ page }, use) => {

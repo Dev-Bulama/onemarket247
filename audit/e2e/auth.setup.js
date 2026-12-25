@@ -1,4 +1,5 @@
 import { test as setup } from './helpers.js';
+import fs from 'node:fs';
 
 const PASSWORD = 'password';
 
@@ -7,13 +8,23 @@ const PASSWORD = 'password';
 // password toggle buttons with "password" in their own aria-label) that
 // getByLabel is unreliable across both. Both forms have exactly one each
 // of these input types, so target by type instead.
+//
+// Skips re-login if a storageState file already exists — this suite reruns
+// the setup project on every invocation, and the local dev server's login
+// throttle (shared across runs) makes repeated real logins flaky.  Delete
+// audit/e2e/.auth/ to force fresh logins (e.g. after reseeding the DB).
 async function login(page, { url, email, storageState }) {
+    const path = `audit/e2e/.auth/${storageState}.json`;
+    if (fs.existsSync(path)) {
+        return;
+    }
+
     await page.goto(url);
     await page.locator('input[type="email"]').fill(email);
     await page.locator('input[type="password"]').fill(PASSWORD);
     await page.getByRole('button', { name: /log in|sign in/i }).click();
     await page.waitForURL((u) => !u.pathname.includes('/login'));
-    await page.context().storageState({ path: `audit/e2e/.auth/${storageState}.json` });
+    await page.context().storageState({ path });
 }
 
 setup('authenticate as customer', ({ page }) => login(page, {
