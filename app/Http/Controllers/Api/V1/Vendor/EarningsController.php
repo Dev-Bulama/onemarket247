@@ -17,7 +17,13 @@ class EarningsController extends Controller
 {
     public function summary(Request $request): JsonResponse
     {
-        $wallet = VendorWallet::firstOrCreate(['vendor_id' => $request->user()->actingVendorId()]);
+        // See App\Filament\Vendor\Pages\Earnings::getWallet() (BUG-007) —
+        // firstOrCreate() doesn't re-fetch after inserting, so a brand-new
+        // wallet's balance columns would be unset in memory here.
+        $wallet = VendorWallet::firstOrCreate(
+            ['vendor_id' => $request->user()->actingVendorId()],
+            ['pending_balance' => 0, 'available_balance' => 0, 'reserved_balance' => 0, 'withdrawn_balance' => 0],
+        );
 
         return ApiResponse::success([
             'pending_balance' => Money::make($wallet->pending_balance),
