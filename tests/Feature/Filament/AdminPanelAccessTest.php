@@ -17,13 +17,17 @@ function adminWithRole(string $roleName): User
 }
 
 test('guests are redirected to the admin login page', function () {
-    $this->get('/admin')->assertRedirect('/admin/login');
+    // Filament's own getLoginUrl() plumbing redirects to /admin/panel-login
+    // first (PanelLoginRedirect), which immediately hands off to the real
+    // /admin/login (BUG-002's 2FA-aware controller) — see AdminPanelProvider.
+    $this->get('/admin')->assertRedirect('/admin/panel-login');
+    $this->get('/admin/panel-login')->assertRedirect('/admin/login');
 });
 
 test('a customer cannot reach the admin panel', function () {
     $customer = User::factory()->create();
 
-    $this->actingAs($customer, 'web')->get('/admin')->assertRedirect('/admin/login');
+    $this->actingAs($customer, 'web')->get('/admin')->assertRedirect('/admin/panel-login');
 });
 
 test('a super admin can access every Phase 4 resource index page', function () {
