@@ -50,7 +50,7 @@ test('shop page query count does not scale with product count (N+1 check)', func
 
     dump("shop: 5 products = {$small} queries, 35 products = {$large} queries");
     expect($large)->toBeLessThan($small + 5);
-})->skip('BUG-006: N+1 on every storefront product listing page — FiltersProducts::filteredProducts() only eager-loads brand+media, but the shared product-card partial also touches vendor->store->city and averageRating()/approvedReviews()->count() per product. Scheduled for Phase 4.');
+});
 
 test('vendor orders index query count does not scale with order count (N+1 check)', function () {
     $owner = User::factory()->create(['user_type' => UserType::VendorOwner]);
