@@ -39,7 +39,16 @@ class Earnings extends Page implements HasTable
 
     public function getWallet(): VendorWallet
     {
-        return VendorWallet::firstOrCreate(['vendor_id' => $this->vendorId()]);
+        // firstOrCreate() doesn't re-fetch after inserting a new row, so a
+        // freshly-created wallet's balance columns would be unset in memory
+        // here even though the migration defaults them to 0 in the
+        // database — crashing @price() below on a brand-new vendor's very
+        // first visit (BUG-007). Passing the defaults explicitly avoids
+        // relying on an insert-then-reread round trip for them.
+        return VendorWallet::firstOrCreate(
+            ['vendor_id' => $this->vendorId()],
+            ['pending_balance' => 0, 'available_balance' => 0, 'reserved_balance' => 0, 'withdrawn_balance' => 0],
+        );
     }
 
     public function table(Table $table): Table

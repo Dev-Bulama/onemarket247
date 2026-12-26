@@ -28,3 +28,9 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /dump.rdb
+
+# Audit engagement (audit/full-repair): generated test output, not source.
+/test-results
+/audit/e2e-report
+/audit/screenshots
+/audit/e2e/.auth

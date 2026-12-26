@@ -92,7 +92,14 @@ trait FiltersProducts
             default => $query->orderByDesc('published_at'),
         };
 
-        return $query->with(['brand', 'media'])
+        // vendor.store.city and the review aggregates are both touched by
+        // every card on every listing page that uses this trait
+        // (resources/views/storefront/partials/product-card.blade.php) —
+        // without eager-loading them here, each product on the page issues
+        // its own extra queries for them (BUG-006).
+        return $query->with(['brand', 'media', 'vendor.store.city', 'translations.language'])
+            ->withCount('approvedReviews')
+            ->withAvg('approvedReviews', 'rating')
             ->paginate(24)
             ->withQueryString();
     }

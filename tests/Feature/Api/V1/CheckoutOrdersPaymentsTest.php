@@ -1,11 +1,11 @@
 <?php
 
+use App\Actions\Inventory\AdjustStockAction;
 use App\Enums\ShippingRateType;
 use App\Enums\StockStatus;
 use App\Models\Country;
 use App\Models\Currency;
 use App\Models\Order;
-use App\Models\Payment;
 use App\Models\PaymentGateway;
 use App\Models\Product;
 use App\Models\ShippingRate;
@@ -29,7 +29,7 @@ function addItemAndInitCheckout(?string $bearerToken = null): array
     seedFreeShippingForApiTest($country);
     $product = Product::factory()->create(['price' => 1000, 'manage_stock' => true, 'stock_status' => StockStatus::InStock]);
     $warehouse = Warehouse::factory()->create(['vendor_id' => $product->vendor_id]);
-    app(\App\Actions\Inventory\AdjustStockAction::class)->handle($warehouse, $product, 10, 'seed');
+    app(AdjustStockAction::class)->handle($warehouse, $product, 10, 'seed');
 
     $headers = $bearerToken ? ['Authorization' => "Bearer {$bearerToken}"] : [];
 

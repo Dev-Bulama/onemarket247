@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Auth\PanelLoginRedirect;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -28,7 +29,12 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
-            ->login()
+            // Real authentication happens at /admin/login (BUG-002's
+            // 2FA-aware controller). This login page only exists so
+            // Filament's Authenticate middleware has a valid getLoginUrl()
+            // to redirect guests to — see PanelLoginRedirect.
+            ->login(PanelLoginRedirect::class)
+            ->loginRouteSlug('panel-login')
             ->authGuard('admin')
             ->colors([
                 'primary' => Color::Amber,

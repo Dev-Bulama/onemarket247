@@ -106,9 +106,18 @@ class Product extends Model implements HasMedia
         return $this->hasMany(ProductTranslation::class);
     }
 
+    /**
+     * Uses the eager-loaded `translations.language` relation when present
+     * (see FiltersProducts::filteredProducts(), BUG-006) instead of always
+     * running a fresh query — listing pages render this per product.
+     */
     public function translationFor(?string $languageCode = null): ?ProductTranslation
     {
         $languageCode ??= app()->getLocale();
+
+        if ($this->relationLoaded('translations')) {
+            return $this->translations->first(fn (ProductTranslation $translation) => $translation->language?->code === $languageCode);
+        }
 
         return $this->translations()
             ->whereHas('language', fn ($query) => $query->where('code', $languageCode))
@@ -195,9 +204,17 @@ class Product extends Model implements HasMedia
         return $this->hasMany(ProductQuestion::class);
     }
 
+    /**
+     * Prefers the eager-loaded `approved_reviews_avg_rating` aggregate
+     * (withAvg('approvedReviews', 'rating')) when present, so listing pages
+     * that load many products at once don't run one query per product —
+     * see FiltersProducts::filteredProducts() (BUG-006).
+     */
     public function averageRating(): ?float
     {
-        $average = $this->approvedReviews()->avg('rating');
+        $average = array_key_exists('approved_reviews_avg_rating', $this->attributes)
+            ? $this->attributes['approved_reviews_avg_rating']
+            : $this->approvedReviews()->avg('rating');
 
         return $average !== null ? round((float) $average, 1) : null;
     }

@@ -50,9 +50,23 @@ class PriceDisplay
         return static::formatMinor($converted, $display);
     }
 
+    /**
+     * Memoized the same way as the display currency above: @price() runs
+     * once per product on every listing page, so re-querying the default
+     * currency on every single call was a real N+1 (BUG-006). The default
+     * currency can't change mid-request, so caching it per request/test is
+     * safe.
+     */
     private static function baseCurrency(): ?Currency
     {
-        return Currency::where('is_default', true)->first();
+        // Wrapped in an array: App::instance() binding a bare null isn't
+        // considered bound by App::bound(), which would otherwise re-run
+        // the query every time there's no default currency row at all.
+        if (! App::bound('price-display.base-currency')) {
+            App::instance('price-display.base-currency', [Currency::where('is_default', true)->first()]);
+        }
+
+        return App::make('price-display.base-currency')[0];
     }
 
     private static function formatMinor(int $minorAmount, Currency $currency): string
